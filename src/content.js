@@ -1,20 +1,19 @@
 /*
  * 8D Infinity Audio: content script for YouTube Music and YouTube.
- * Routes the page's <video> through the engine, tracks the playing song
- * (for per-song and per-artist memory), detects tempo, slows the rotation
- * in calm mode, and adds the 8D button and its quick menu to the player bar.
+ * Routes the page's <video> through the engine, detects tempo, slows the
+ * rotation in calm mode, and adds the 8D button and its quick menu to the
+ * player bar. One global setting applies to every song.
  */
 (function () {
   'use strict';
   const I = self.I8D;
-  const { STORAGE_KEY, MEMORY_KEY, PRESETS, PATTERNS, DEFAULTS, clampSettings, stripLabel, matchPreset,
-    resolveSettings, planWrite, turnSeconds, Engine, TempoTracker } = I;
+  const { STORAGE_KEY, PRESETS, PATTERNS, DEFAULTS, clampSettings, stripLabel, matchPreset,
+    turnSeconds, Engine, TempoTracker } = I;
   const IS_MUSIC = location.hostname === 'music.youtube.com';
 
   let global = Object.assign({}, DEFAULTS);   // stored settings
-  let memory = {};                             // stored song and artist entries
-  let track = { id: null, title: '', artist: '' };
-  let active = { settings: global, scope: null, key: null };   // what is playing now
+  let trackId = null;
+  const active = { settings: global };         // what is playing now
 
   let ctx = null;
   let engine = null;
@@ -24,11 +23,10 @@
   let lastError = '';
 
   // ---------------------------------------------------------------------------
-  // Settings and memory
+  // Settings
 
-  chrome.storage.local.get([STORAGE_KEY, MEMORY_KEY]).then((res) => {
+  chrome.storage.local.get(STORAGE_KEY).then((res) => {
     global = clampSettings(res[STORAGE_KEY] || {});
-    memory = res[MEMORY_KEY] || {};
     readTrack();
     sync();
   });
@@ -36,14 +34,13 @@
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
     if (changes[STORAGE_KEY]) global = clampSettings(changes[STORAGE_KEY].newValue || {});
-    if (changes[MEMORY_KEY]) memory = changes[MEMORY_KEY].newValue || {};
-    if (changes[STORAGE_KEY] || changes[MEMORY_KEY]) sync();
+    if (changes[STORAGE_KEY]) sync();
   });
 
-  /** Save a change. Sound settings go to the song or artist entry when one is active. */
+  /** Save a change to the global settings. */
   function save(patch) {
     try {
-      chrome.storage.local.set(planWrite(global, memory, active, patch));
+      chrome.storage.local.set({ [STORAGE_KEY]: clampSettings(Object.assign({}, global, patch)) });
     } catch (e) {
       // Extension was reloaded or removed: this script is orphaned.
       setState('error', 'Extension was updated. Reload this tab.');
@@ -51,17 +48,15 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Track: id from the URL, title and artist from Media Session
+  // Song change: id from the URL. A new song resets tempo and re-checks
+  // the player, so 8D stays on even if the page swapped its <video>.
 
   function readTrack() {
     let id = null;
     try { id = new URL(location.href).searchParams.get('v'); } catch (e) { /* ignore */ }
-    const md = navigator.mediaSession && navigator.mediaSession.metadata;
-    const next = { id, title: (md && md.title) || '', artist: (md && md.artist) || '' };
-    if (next.id === track.id && next.title === track.title && next.artist === track.artist) return false;
-    const songChanged = next.id !== track.id;
-    track = next;
-    if (songChanged) { tempo.reset(); }
+    if (id === trackId) return false;
+    trackId = id;
+    tempo.reset();
     return true;
   }
 
@@ -207,7 +202,7 @@
 
   let wasEnabled = null;
   function sync() {
-    active = resolveSettings(global, memory, track);
+    active.settings = global;
     if (active.settings.enabled && wasEnabled === false) { calm.listened = 0; calm.factor = 1; }
     wasEnabled = active.settings.enabled;
     applyEngine();
@@ -240,8 +235,6 @@
         state, error: lastError,
         site: IS_MUSIC ? 'YouTube Music' : 'YouTube',
         motion: engine ? engine.motion() : null,
-        track,
-        scope: active.scope,
         tempo: { bpm: tempo.bpm, confidence: tempo.tracker ? tempo.tracker.confidence : 0, listening: !!tempo.nodes },
         calm: { factor: calm.factor, listenedMin: Math.floor(calm.listened / 60) },
       });

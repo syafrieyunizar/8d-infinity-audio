@@ -7,8 +7,6 @@
   'use strict';
 
   const STORAGE_KEY = 'settings';
-  const MEMORY_KEY = 'memory';       // saved settings per song or artist
-  const MEMORY_LIMIT = 500;          // oldest entries are dropped beyond this
 
   /** Settings that every preset defines. */
   const PRESETS = {
@@ -43,9 +41,6 @@
   };
 
   const PRESET_KEYS = ['speed', 'distance', 'room', 'mix', 'bassMono', 'crossover', 'pattern', 'stereoOrbit', 'spread', 'height'];
-
-  /** Everything that shapes the sound. These are what song and artist memory saves. */
-  const SOUND_KEYS = PRESET_KEYS.concat(['focus', 'azimuth', 'tempoSync', 'barsPerTurn', 'bpm', 'preset']);
 
   const DEFAULTS = Object.assign(
     {
@@ -243,66 +238,9 @@
     return out;
   }
 
-  // ---------------------------------------------------------------------------
-  // Song and artist memory
-
-  /** Memory keys for the playing track. */
-  function memoryKeys(track) {
-    return {
-      song: track && track.id ? 'song:' + track.id : null,
-      artist: track && track.artist ? 'artist:' + track.artist.trim().toLowerCase() : null,
-    };
-  }
-
-  /**
-   * Settings for the playing track: global settings with the song's saved
-   * sound on top, else the artist's. `scope` says which one applied.
-   */
-  function resolveSettings(global, memory, track) {
-    const keys = memoryKeys(track);
-    let scope = null, key = null;
-    if (keys.song && memory && memory[keys.song]) { scope = 'song'; key = keys.song; }
-    else if (keys.artist && memory && memory[keys.artist]) { scope = 'artist'; key = keys.artist; }
-    const settings = clampSettings(Object.assign({}, global, key ? pick(memory[key], SOUND_KEYS) : {}));
-    return { settings, scope, key };
-  }
-
-  /**
-   * Storage writes for a change made while a track is playing: sound keys go
-   * to the active memory entry (if any), everything else to global settings.
-   */
-  function planWrite(global, memory, active, patch) {
-    const out = {};
-    if (active && active.key && memory && memory[active.key]) {
-      const sound = pick(patch, SOUND_KEYS);
-      const rest = {};
-      for (const k of Object.keys(patch)) if (!SOUND_KEYS.includes(k)) rest[k] = patch[k];
-      const m = Object.assign({}, memory);
-      m[active.key] = Object.assign({}, m[active.key], sound, { savedAt: Date.now() });
-      out[MEMORY_KEY] = m;
-      if (Object.keys(rest).length) out[STORAGE_KEY] = clampSettings(Object.assign({}, global, rest));
-    } else {
-      out[STORAGE_KEY] = clampSettings(Object.assign({}, global, patch));
-    }
-    return out;
-  }
-
-  /** Memory with a new entry, keeping at most MEMORY_LIMIT entries. */
-  function remember(memory, key, settings, label) {
-    const m = Object.assign({}, memory);
-    m[key] = Object.assign(pick(settings, SOUND_KEYS), { label, savedAt: Date.now() });
-    const keys = Object.keys(m);
-    if (keys.length > MEMORY_LIMIT) {
-      keys.sort((a, b) => (m[a].savedAt || 0) - (m[b].savedAt || 0));
-      for (const k of keys.slice(0, keys.length - MEMORY_LIMIT)) delete m[k];
-    }
-    return m;
-  }
-
   root.I8D = {
-    STORAGE_KEY, MEMORY_KEY, PRESETS, PRESET_KEYS, SOUND_KEYS, DEFAULTS, LIMITS, CHOICES, PATTERNS,
+    STORAGE_KEY, PRESETS, PRESET_KEYS, DEFAULTS, LIMITS, CHOICES, PATTERNS,
     azimuthPoint, patternPoint, heightAt, rotate, effectiveSpread, sourcePositions, turnSeconds,
     stripLabel, matchPreset, clampSettings, pick,
-    memoryKeys, resolveSettings, planWrite, remember,
   };
 })(typeof self !== 'undefined' ? self : globalThis);

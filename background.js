@@ -26,6 +26,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   if (details.reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('welcome/welcome.html') });
   const res = await chrome.storage.local.get(STORAGE_KEY);
   if (!res[STORAGE_KEY]) await chrome.storage.local.set({ [STORAGE_KEY]: Object.assign({}, DEFAULTS) });
+  await chrome.storage.local.remove('memory');   // per-song memory was removed in 1.3.0
   paint((await getSettings()).enabled);
 });
 

@@ -2,15 +2,13 @@
 (function () {
   'use strict';
   const I = self.I8D;
-  const { STORAGE_KEY, MEMORY_KEY, PRESETS, PATTERNS, LIMITS, DEFAULTS, CHOICES, clampSettings, matchPreset, stripLabel,
-    resolveSettings, planWrite, remember, memoryKeys, turnSeconds, describeAzimuth, SoundMap } = I;
+  const { STORAGE_KEY, PRESETS, PATTERNS, LIMITS, DEFAULTS, CHOICES, clampSettings, matchPreset, stripLabel,
+    turnSeconds, describeAzimuth, SoundMap } = I;
   const $ = (id) => document.getElementById(id);
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let global = Object.assign({}, DEFAULTS);   // stored settings
-  let memory = {};                             // stored song and artist entries
-  let s = Object.assign({}, DEFAULTS);         // what the playing track uses
-  let active = { scope: null, key: null };
+  let s = Object.assign({}, DEFAULTS);         // global settings plus the matched preset
   let tabId = null;
   let status = null;          // last reply from the content script
   let statusAt = 0;           // performance.now() of that reply
@@ -97,8 +95,6 @@
     (id) => update({ focus: id }, true));
   const renderCalm = radioGroup($('calm'), CHOICES.calmAfter.map((m) => [m, m ? `${m} min` : 'Off']), 'chip',
     (m) => update({ calmAfter: m }, true));
-  const renderMemory = radioGroup($('memory'), [['off', 'Off'], ['song', 'This song'], ['artist', 'Artist']], 'segmented__item',
-    (scope) => setMemory(scope));
 
   // ---------------------------------------------------------------------------
   // Switches and buttons
@@ -176,42 +172,15 @@
   function flush() {
     clearTimeout(writeTimer);
     if (!Object.keys(pendingPatch).length) return;
-    const write = planWrite(global, memory, active, pendingPatch);
+    global = clampSettings(Object.assign({}, global, pendingPatch));
     pendingPatch = {};
-    if (write[STORAGE_KEY]) global = write[STORAGE_KEY];
-    if (write[MEMORY_KEY]) memory = write[MEMORY_KEY];
-    chrome.storage.local.set(write);
+    chrome.storage.local.set({ [STORAGE_KEY]: global });
   }
 
-  /** Recompute what the playing track uses from storage. */
+  /** Recompute the shown settings from storage. */
   function resolve() {
-    const r = resolveSettings(global, memory, status && status.track);
-    active = { scope: r.scope, key: r.key };
-    s = r.settings;
+    s = Object.assign({}, global);
     s.preset = matchPreset(s);
-  }
-
-  function setMemory(scope) {
-    const track = status && status.track;
-    if (!track || !track.id) return;
-    flush();
-    const keys = memoryKeys(track);
-    let m = Object.assign({}, memory);
-    const label = [track.title, track.artist].filter(Boolean).join(' · ');
-    if (scope === 'off') {
-      // Forget whatever applies to this track (the artist entry too, if that was it).
-      if (active.key) delete m[active.key];
-      if (keys.song) delete m[keys.song];
-    } else if (scope === 'song') {
-      m = remember(m, keys.song, s, label);
-    } else if (scope === 'artist' && keys.artist) {
-      if (keys.song) delete m[keys.song];
-      m = remember(m, keys.artist, s, track.artist);
-    }
-    memory = m;
-    chrome.storage.local.set({ [MEMORY_KEY]: memory });
-    resolve();
-    render();
   }
 
   // ---------------------------------------------------------------------------
@@ -255,7 +224,6 @@
     $('stereoOrbit').disabled = s.focus === 'vocals';
     setDisabled('crossover', !s.bassMono);
     $('hint').hidden = !!s.headphoneHintDismissed;
-    renderSong();
     renderStatus();
   }
 
@@ -269,22 +237,6 @@
       else text = status && status.state === 'running' ? 'Listening for the beat…' : 'Starts when a song plays';
     }
     $('tempoOut').textContent = text;
-  }
-
-  function renderSong() {
-    const track = status && status.track;
-    const has = !!(track && track.id);
-    $('songName').textContent = has
-      ? [track.title || 'Untitled', track.artist].filter(Boolean).join(' · ')
-      : 'No song playing';
-    $('songName').classList.toggle('is-empty', !has);
-    renderMemory(active.scope || 'off', { off: !has, song: !has, artist: !has || !track.artist });
-    $('songTag').hidden = !active.scope;
-    $('songTag').textContent = active.scope === 'artist' ? 'Artist' : 'Saved';
-    $('memoryHelp').textContent = !has ? 'Play a song to save settings for it.'
-      : active.scope === 'song' ? 'Changes you make now are saved for this song.'
-        : active.scope === 'artist' ? `Changes you make now are saved for every song by ${track.artist}.`
-          : 'Save the current sound for this song or this artist. It loads by itself next time.';
   }
 
   function setSwitch(id, on) { $(id).setAttribute('aria-checked', String(!!on)); }
@@ -307,7 +259,6 @@
   }
 
   async function poll() {
-    const prevTrack = JSON.stringify(status && status.track);
     if (tabId == null || !SUPPORTED.test(tabUrl)) status = null;
     else {
       try {
@@ -317,8 +268,7 @@
         status = { state: 'not-injected' };
       }
     }
-    if (JSON.stringify(status && status.track) !== prevTrack) { flush(); resolve(); render(); }
-    else { renderStatus(); renderTempoText(); }
+    renderStatus(); renderTempoText();
   }
 
   function renderStatus() {
@@ -398,9 +348,8 @@
   // ---------------------------------------------------------------------------
   // Boot
   (async function init() {
-    const res = await chrome.storage.local.get([STORAGE_KEY, MEMORY_KEY]);
+    const res = await chrome.storage.local.get(STORAGE_KEY);
     global = clampSettings(res[STORAGE_KEY] || {});
-    memory = res[MEMORY_KEY] || {};
     resolve();
     $('power').disabled = false;
     $('app').setAttribute('aria-busy', 'false');
@@ -418,9 +367,8 @@
   // Changes made elsewhere (player bar button and menu, shortcut, other windows).
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || Object.keys(pendingPatch).length) return;
-    if (!changes[STORAGE_KEY] && !changes[MEMORY_KEY]) return;
-    if (changes[STORAGE_KEY]) global = clampSettings(changes[STORAGE_KEY].newValue || {});
-    if (changes[MEMORY_KEY]) memory = changes[MEMORY_KEY].newValue || {};
+    if (!changes[STORAGE_KEY]) return;
+    global = clampSettings(changes[STORAGE_KEY].newValue || {});
     const before = JSON.stringify(s);
     resolve();
     if (JSON.stringify(s) !== before) render();

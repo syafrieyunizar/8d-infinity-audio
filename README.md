@@ -41,7 +41,6 @@ Requires Chrome 116 or later on desktop.
 - **Sound map:** drag L or R further or closer to change distance, or towards or away from each other to change width. Click anywhere else to place the sound at a fixed spot.
 - **Sync to tempo:** *Auto* detects the beat, *Tap* follows your taps; one turn lasts 1, 2, 4 or 8 bars.
 - **Height:** the sound also rises and falls.
-- **This song:** remember the current sound for this song or for every song by the artist.
 - **Advanced:** movement (Circle, Infinity, Pendulum, Drift, Point), *Vocals* focus (only the vocal circles, the band stays wide), calm mode (rotation slows after 15, 30 or 60 minutes).
 - <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>8</kbd> turns 8D on or off; <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>9</kbd> opens the side panel.
 - A welcome page with a **headphone test** opens after install; reopen it from the side panel.
@@ -73,7 +72,6 @@ Butuh Chrome 116 atau lebih baru, versi desktop.
 - **Peta suara:** seret L atau R menjauh atau mendekat untuk mengatur jarak, atau saling menjauh dan mendekat untuk mengatur lebar. Klik di tempat lain untuk menaruh suara di satu titik.
 - **Sinkron tempo:** *Auto* mendeteksi ketukan, *Tap* mengikuti ketukanmu; satu putaran = 1, 2, 4 atau 8 bar.
 - **Height:** suara juga naik dan turun.
-- **This song:** simpan setelan suara untuk lagu ini, atau untuk semua lagu dari artisnya.
 - **Advanced:** pola gerak (Circle, Infinity, Pendulum, Drift, Point), fokus *Vocals* (hanya vokal yang berputar, musik tetap lebar), mode tenang (putaran melambat setelah 15, 30 atau 60 menit).
 - <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>8</kbd> menyalakan atau mematikan 8D; <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>9</kbd> membuka side panel.
 - Halaman sambutan dengan **tes headphone** terbuka setelah install; bisa dibuka lagi dari side panel.
@@ -104,7 +102,7 @@ Download ZIP lagi, timpa folder lama, lalu klik reload (↻) pada kartu 8D Infin
 ```
 manifest.json
 background.js          side panel, toolbar icon and badge, shortcuts, welcome page on install
-src/shared.js          presets, limits, motion patterns, song and artist memory
+src/shared.js          presets, limits, motion patterns
 src/tempo.js           tempo detection
 src/engine.js          Web Audio engine
 src/content.js         connects the engine to the page, player bar button and menu
@@ -116,3 +114,7 @@ DESIGN.md              design tokens and rules
 test/engine-test.html  offline render tests (loudness, rotation, clicks)
 test/tempo.test.js     tempo detection test (node test/tempo.test.js)
 ```
+
+## License
+
+[MIT](LICENSE). Fonts are under the SIL Open Font License 1.1 (see `fonts/`).
