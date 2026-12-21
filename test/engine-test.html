@@ -1,0 +1,60 @@
+<!doctype html><meta charset="utf-8"><title>engine test</title>
+<script src="../src/shared.js"></script>
+<script src="../src/engine.js"></script>
+<script>
+// Renders noise through the engine offline and reports level and motion.
+window.runTest = async function (overrides, seconds = 16) {
+  const sr = 44100, ctx = new OfflineAudioContext(2, sr * seconds, sr);
+  // Correlated (centred) pink-ish noise, like a lead vocal.
+  const buf = ctx.createBuffer(2, sr * seconds, sr);
+  let b0 = 0, b1 = 0, b2 = 0, seed = 1;
+  const L = buf.getChannelData(0), R = buf.getChannelData(1);
+  for (let i = 0; i < L.length; i++) {
+    seed = (seed * 16807) % 2147483647; const w = seed / 1073741823.5 - 1;
+    b0 = 0.99765 * b0 + w * 0.099; b1 = 0.963 * b1 + w * 0.2965; b2 = 0.57 * b2 + w * 1.0526;
+    L[i] = R[i] = (b0 + b1 + b2 + w * 0.1848) * 0.08;
+  }
+  const src = new AudioBufferSourceNode(ctx, { buffer: buf });
+  const eng = new I8D.Engine(ctx, ctx.destination);
+  src.connect(eng.input);
+  eng.apply(Object.assign({}, I8D.DEFAULTS, overrides), { immediate: true });
+  src.start();
+  const out = await ctx.startRendering();
+  const oL = out.getChannelData(0), oR = out.getChannelData(1);
+  const win = sr / 4, bal = [];
+  let sum = 0, sumIn = 0;
+  for (let i = 0; i < oL.length; i++) { sum += oL[i] ** 2 + oR[i] ** 2; sumIn += L[i] ** 2 + R[i] ** 2; }
+  for (let w = 0; w + win <= oL.length; w += win) {
+    let el = 0, er = 0;
+    for (let i = w; i < w + win; i++) { el += oL[i] ** 2; er += oR[i] ** 2; }
+    bal.push(+((er - el) / (er + el)).toFixed(2));
+  }
+  let peak = 0; for (let i = 0; i < oL.length; i++) peak = Math.max(peak, Math.abs(oL[i]), Math.abs(oR[i]));
+  return { gainDb: +(10 * Math.log10(sum / sumIn)).toFixed(2), peak: +peak.toFixed(3), balance: bal };
+};
+</script>
+<script>
+// Changes speed, pattern and on/off mid-render; reports the largest sample
+// jump near each change compared with the rest of the render (clicks show up
+// as jumps far above the baseline).
+window.runChangeTest = async function () {
+  const sr = 44100, secs = 8, ctx = new OfflineAudioContext(2, sr * secs, sr);
+  const osc = new OscillatorNode(ctx, { frequency: 440 });
+  const lvl = new GainNode(ctx, { gain: 0.3 });
+  const eng = new I8D.Engine(ctx, ctx.destination);
+  osc.connect(lvl).connect(eng.input);
+  let s = Object.assign({}, I8D.DEFAULTS);
+  eng.apply(s, { immediate: true });
+  osc.start();
+  const at = { 2: { speed: 4 }, 3: { pattern: 'drift' }, 4: { enabled: false }, 5: { enabled: true }, 6: { stereoOrbit: false, spread: 0 } };
+  for (const [t, patch] of Object.entries(at)) {
+    ctx.suspend(+t).then(() => { s = Object.assign({}, s, patch); eng.apply(s); ctx.resume(); });
+  }
+  const out = await ctx.startRendering();
+  const d = out.getChannelData(0);
+  const jumpIn = (a, b) => { let m = 0; for (let i = Math.floor(a * sr) + 1; i < b * sr; i++) m = Math.max(m, Math.abs(d[i] - d[i - 1])); return m; };
+  const res = { baseline: +jumpIn(1, 1.9).toFixed(4) };
+  for (const t of Object.keys(at)) res['t' + t] = +jumpIn(+t, +t + 0.3).toFixed(4);
+  return res;
+};
+</script>

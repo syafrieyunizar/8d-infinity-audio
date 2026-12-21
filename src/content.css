@@ -1,0 +1,93 @@
+/* 8D Infinity Audio: player bar button. Tokens follow DESIGN.md. */
+.i8d-btn {
+  --i8d-text-primary: #ffffff;
+  --i8d-text-secondary: #f1f1f1;
+  --i8d-text-tertiary: #909090;
+  --i8d-text-inverse: #030303;
+  --i8d-surface-base: #000000;
+  --i8d-surface-strong: #212121;
+  --i8d-space-2: 4px;
+  --i8d-space-3: 8px;
+  --i8d-space-4: 12px;
+  --i8d-radius-lg: 25px;
+  --i8d-font-size-md: 13.33px;
+  --i8d-motion-instant: 200ms;
+
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--i8d-space-2);
+  height: 32px;
+  min-width: 32px;
+  margin: 0 var(--i8d-space-3);
+  padding: 0 var(--i8d-space-4) 0 var(--i8d-space-3);
+  border: 1px solid var(--i8d-text-tertiary);
+  border-radius: var(--i8d-radius-lg);
+  background: transparent;
+  color: var(--i8d-text-secondary);
+  font: 500 var(--i8d-font-size-md)/1 Roboto, Arial, sans-serif;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  user-select: none;
+  flex: none;
+  align-self: center;
+  vertical-align: middle;
+  transition: background-color var(--i8d-motion-instant), color var(--i8d-motion-instant),
+    border-color var(--i8d-motion-instant), transform var(--i8d-motion-instant);
+}
+.i8d-btn svg { flex: none; }
+
+/* hover */
+.i8d-btn:hover { background: rgba(255, 255, 255, 0.1); color: var(--i8d-text-primary); border-color: var(--i8d-text-secondary); }
+/* focus-visible */
+.i8d-btn:focus-visible { outline: 2px solid var(--i8d-text-primary); outline-offset: 2px; }
+/* active (pressed down) */
+.i8d-btn:active { transform: scale(0.96); }
+
+/* on */
+.i8d-btn.is-on { background: var(--i8d-text-primary); color: var(--i8d-text-inverse); border-color: var(--i8d-text-primary); }
+.i8d-btn.is-on:hover { background: var(--i8d-text-secondary); border-color: var(--i8d-text-secondary); }
+
+/* loading: waiting for a click to start audio */
+.i8d-btn__spinner { display: none; }
+.i8d-btn.is-loading .i8d-btn__spinner {
+  display: block;
+  width: 10px; height: 10px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: i8d-spin 0.8s linear infinite;
+}
+@keyframes i8d-spin { to { transform: rotate(360deg); } }
+
+/* error / disabled */
+.i8d-btn.is-error,
+.i8d-btn[aria-disabled="true"] {
+  background: transparent;
+  color: var(--i8d-text-tertiary);
+  border-style: dashed;
+  border-color: var(--i8d-text-tertiary);
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* YouTube player controls are taller and use their own flex row. */
+.i8d-btn--yt { height: 28px; margin: 0 var(--i8d-space-3); position: relative; top: -2px; }
+.ytp-right-controls .i8d-btn--yt { align-self: center; top: 0; }
+
+/* Fallback when the player bar cannot be found. */
+.i8d-btn--floating {
+  position: fixed;
+  right: 16px;
+  bottom: 88px;
+  z-index: 2147483000;
+  background: var(--i8d-surface-strong);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .i8d-btn { transition: none; }
+  .i8d-btn:active { transform: none; }
+  .i8d-btn.is-loading .i8d-btn__spinner { animation-duration: 2.4s; }
+}
