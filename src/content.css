@@ -94,3 +94,45 @@
   .i8d-btn:active { transform: none; }
   .i8d-btn.is-loading .i8d-btn__spinner { animation-duration: 2.4s; }
 }
+
+/* ---- Quick menu (right-click or hold the 8D button) ---------------------- */
+.i8d-menu {
+  position: fixed;
+  z-index: 2147483001;
+  min-width: 180px;
+  padding: 6px;
+  border: 1px solid #292d34;
+  border-radius: 12px;
+  background: #202020;
+  color: #e8e8e8;
+  font: 400 14px/1.43 Inter, Roboto, Arial, sans-serif;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  outline: none;
+}
+.i8d-menu[hidden] { display: none; }
+.i8d-menu__title {
+  padding: 8px 10px 4px;
+  font: 500 12px/1 'Sometype Mono', ui-monospace, monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #838383;
+}
+.i8d-menu__title:not(:first-child) { margin-top: 4px; border-top: 1px solid #292d34; padding-top: 10px; }
+.i8d-menu__item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  cursor: pointer;
+  outline: none;
+}
+.i8d-menu__item::before {
+  content: "";
+  width: 8px; height: 8px; flex: none;
+  border: 1.5px solid #838383;
+  border-radius: 50%;
+}
+.i8d-menu__item:hover { background: #292d34; color: #ffffff; }
+.i8d-menu__item:focus-visible { background: #292d34; color: #ffffff; box-shadow: inset 0 0 0 2px #7b68ee; }
+.i8d-menu__item:active { background: #34383f; }
+.i8d-menu__item[aria-checked="true"] { color: #ffffff; }
+.i8d-menu__item[aria-checked="true"]::before { background: #7b68ee; border-color: #7b68ee; }

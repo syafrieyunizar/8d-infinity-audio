@@ -36,9 +36,12 @@
       </button>
     </div>
     <figure class="viz" id="vizWrap">
-      <canvas id="viz" role="img" aria-label="Top-down view of your head with the sound sources moving around it"></canvas>
-      <figcaption class="viz__caption">Front</figcaption>
+      <canvas id="viz" tabindex="0" role="group" aria-roledescription="sound map"
+        aria-label="Sound map. You are in the middle, facing up." aria-describedby="vizHelp"></canvas>
+      <figcaption class="viz__caption" aria-hidden="true">Front</figcaption>
     </figure>
+    <p class="help viz__help" id="vizHelp">Drag L or R: further or closer changes distance, towards or away from each other changes width. Click elsewhere to place the sound. Keys: arrows.</p>
+    <p class="visually-hidden" id="vizLive" aria-live="polite"></p>
   </section>
 
   <div class="notice" id="notice" hidden>
@@ -52,6 +55,16 @@
     <button class="btn btn--outline btn--small" id="hintClose" type="button">Got it</button>
   </section>
 
+  <section class="card block" aria-labelledby="songLabel" id="songCard">
+    <div class="card__head">
+      <h2 class="card__title" id="songLabel">This song</h2>
+      <span class="tag" id="songTag" hidden>Saved</span>
+    </div>
+    <p class="song" id="songName">No song playing</p>
+    <div class="segmented segmented--3" role="radiogroup" aria-label="Remember settings for" id="memory"></div>
+    <p class="help" id="memoryHelp">Save the current sound for this song or this artist. It loads by itself next time.</p>
+  </section>
+
   <section class="card block" aria-labelledby="presetLabel">
     <div class="card__head">
       <h2 class="card__title" id="presetLabel">Preset</h2>
@@ -62,9 +75,22 @@
 
   <section class="card block" aria-labelledby="soundLabel">
     <div class="card__head"><h2 class="card__title" id="soundLabel">Sound</h2></div>
-    <div class="field">
+    <div class="block block--tight" id="tempoBlock">
+      <span class="label" id="tempoLabel">Sync to tempo</span>
+      <div class="segmented segmented--3" role="radiogroup" aria-labelledby="tempoLabel" id="tempoSync"></div>
+    </div>
+    <div class="field" id="speedField">
       <div class="field__row"><label class="label" for="speed">Rotation speed</label><output class="value" id="speedOut" for="speed"></output></div>
       <input class="range" type="range" id="speed">
+    </div>
+    <div class="block block--tight" id="barsField" hidden>
+      <div class="field__row"><span class="label" id="barsLabel">One turn every</span><output class="value" id="tempoOut"></output></div>
+      <div class="chips chips--4" role="radiogroup" aria-labelledby="barsLabel" id="bars"></div>
+      <button class="btn btn--outline tap" id="tap" type="button" hidden>Tap the beat</button>
+    </div>
+    <div class="field" id="azimuthField" hidden>
+      <div class="field__row"><label class="label" for="azimuth">Direction</label><output class="value" id="azimuthOut" for="azimuth"></output></div>
+      <input class="range" type="range" id="azimuth">
     </div>
     <div class="field">
       <div class="field__row"><label class="label" for="distance">Distance</label><output class="value" id="distanceOut" for="distance"></output></div>
@@ -74,6 +100,10 @@
       <div class="field__row"><label class="label" for="room">Room</label><output class="value" id="roomOut" for="room"></output></div>
       <input class="range" type="range" id="room">
     </div>
+    <div class="field">
+      <div class="field__row"><label class="label" for="height">Height</label><output class="value" id="heightOut" for="height"></output></div>
+      <input class="range" type="range" id="height">
+    </div>
   </section>
 
   <details class="card advanced" id="advanced">
@@ -82,6 +112,11 @@
       <div class="block">
         <h3 class="label" id="patternLabel">Movement</h3>
         <div class="chips" role="radiogroup" aria-labelledby="patternLabel" id="patterns"></div>
+      </div>
+      <div class="block block--tight">
+        <h3 class="label" id="focusLabel">What moves</h3>
+        <div class="segmented segmented--2" role="radiogroup" aria-labelledby="focusLabel" id="focus"></div>
+        <p class="help" id="focusHelp">Vocals: only the centre of the mix circles, the band stays wide and still.</p>
       </div>
       <div class="toggle-row">
         <span class="label" id="orbitLabel">Stereo orbit</span>
@@ -105,15 +140,24 @@
         <div class="field__row"><label class="label" for="crossover">Bass crossover</label><output class="value" id="crossoverOut" for="crossover"></output></div>
         <input class="range" type="range" id="crossover">
       </div>
+      <div class="block block--tight">
+        <h3 class="label" id="calmLabel">Calm mode</h3>
+        <div class="chips chips--4" role="radiogroup" aria-labelledby="calmLabel" id="calm"></div>
+        <p class="help" id="calmHelp">After this long, rotation slows to half speed over two minutes, so long sessions stay comfortable.</p>
+      </div>
     </div>
   </details>
 
   <footer class="foot">
-    <button class="btn btn--text" id="reset" type="button">Reset to Classic</button>
-    <span class="foot__kbd"><kbd>Alt</kbd> + <kbd>8</kbd> turns 8D on or off</span>
+    <div class="foot__actions">
+      <button class="btn btn--text" id="reset" type="button">Reset to Classic</button>
+      <button class="btn btn--text" id="welcome" type="button">Headphone test</button>
+    </div>
+    <p class="foot__kbd"><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>8</kbd> on/off · <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>9</kbd> this panel</p>
   </footer>
 </main>
 <script src="../src/shared.js"></script>
+<script src="viz.js"></script>
 <script src="panel.js"></script>
 </body>
 </html>

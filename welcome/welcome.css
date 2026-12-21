@@ -1,0 +1,31 @@
+/* Welcome page layout. Components and tokens come from panel.css. */
+.welcome { max-width: 920px; margin: 0 auto; padding: var(--spacing-20) var(--spacing-20) 48px; display: flex; flex-direction: column; gap: var(--spacing-20); }
+.intro { display: flex; flex-direction: column; gap: var(--spacing-12); padding: var(--spacing-20) 0 var(--spacing-8); }
+.display {
+  font: var(--font-weight-w650) 48px/1.1 var(--font-plus-jakarta-sans);
+  letter-spacing: -1.44px; color: var(--text);
+}
+.lead { font-size: var(--text-body-lg); line-height: var(--leading-body-lg); letter-spacing: var(--tracking-body-lg); color: var(--text-secondary); max-width: 560px; }
+
+.test { display: grid; grid-template-columns: 1.2fr 1fr; gap: var(--spacing-20); align-items: start; }
+.test__map { display: flex; flex-direction: column; gap: var(--spacing-12); }
+.test__map .viz { height: 300px; }
+.test__map .help { margin-top: 0; }
+.test__controls { display: flex; flex-direction: column; gap: var(--spacing-12); }
+.test__status { color: var(--text-muted); min-height: 21px; }
+.test__status.is-live { color: var(--text); }
+.test__grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-8); }
+.test__grid .btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-text); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+#circle[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--spacing-12); }
+.step { display: flex; flex-direction: column; gap: var(--spacing-12); align-items: flex-start; }
+.step p { color: var(--text-secondary); }
+.step strong { color: var(--text); font-weight: var(--font-weight-semibold); }
+.keys { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--spacing-8); color: var(--text-secondary); }
+.keys li { display: flex; justify-content: space-between; gap: var(--spacing-12); }
+
+@media (max-width: 760px) {
+  .test, .steps { grid-template-columns: 1fr; }
+  .display { font-size: 34px; letter-spacing: -1.36px; }
+}

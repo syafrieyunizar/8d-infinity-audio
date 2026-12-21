@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "8D Infinity Audio",
   "short_name": "8D Infinity",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Turn YouTube Music and YouTube into 8D audio, live. Sound circles around your head. Use headphones.",
   "minimum_chrome_version": "116",
   "icons": {
@@ -40,6 +40,7 @@
       ],
       "js": [
         "src/shared.js",
+        "src/tempo.js",
         "src/engine.js",
         "src/content.js"
       ],
@@ -52,9 +53,15 @@
   "commands": {
     "toggle-8d": {
       "suggested_key": {
-        "default": "Alt+8"
+        "default": "Alt+Shift+8"
       },
       "description": "Turn 8D audio on or off"
+    },
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+9"
+      },
+      "description": "Open the 8D side panel"
     }
   }
 }

@@ -1,5 +1,5 @@
 /* 8D Infinity Audio: service worker. Opens the side panel from the toolbar
- * icon, keeps the icon in step with the on/off setting and handles Alt+8. */
+ * icon, keeps the icon in step with the on/off setting and handles the shortcuts. */
 importScripts('src/shared.js');
 const { STORAGE_KEY, DEFAULTS, clampSettings } = self.I8D;
 
@@ -19,10 +19,11 @@ async function paint(enabled) {
   await chrome.action.setBadgeText({ text: enabled ? '8D' : '' });
   await chrome.action.setBadgeBackgroundColor({ color: '#202020' });
   if (chrome.action.setBadgeTextColor) await chrome.action.setBadgeTextColor({ color: '#ffffff' });
-  await chrome.action.setTitle({ title: `8D Infinity Audio: ${enabled ? 'on' : 'off'} (Alt+8)` });
+  await chrome.action.setTitle({ title: `8D Infinity Audio: ${enabled ? 'on' : 'off'} (Alt+Shift+8)` });
 }
 
-chrome.runtime.onInstalled.addListener(async () => {
+chrome.runtime.onInstalled.addListener(async (details) => {
+  if (details.reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('welcome/welcome.html') });
   const res = await chrome.storage.local.get(STORAGE_KEY);
   if (!res[STORAGE_KEY]) await chrome.storage.local.set({ [STORAGE_KEY]: Object.assign({}, DEFAULTS) });
   paint((await getSettings()).enabled);

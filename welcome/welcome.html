@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Welcome to 8D Infinity Audio</title>
+  <link rel="icon" href="../icons/icon-32.png">
+  <link rel="stylesheet" href="../panel/panel.css">
+  <link rel="stylesheet" href="welcome.css">
+</head>
+<body>
+<main class="welcome">
+  <header class="top">
+    <img class="top__logo" src="../icons/logo-256.png" alt="" width="32" height="32">
+    <span class="top__title">8D Infinity Audio</span>
+  </header>
+
+  <section class="intro">
+    <h1 class="display">Put on your headphones.</h1>
+    <p class="lead">8D moves the music around your head. It needs separate left and right sound, so speakers flatten it. Check yours below.</p>
+  </section>
+
+  <section class="card test" aria-labelledby="testTitle">
+    <div class="test__map">
+      <figure class="viz">
+        <canvas id="viz" tabindex="0" role="group" aria-roledescription="sound map" aria-label="Test sound position. You are in the middle, facing up." aria-describedby="vizHelp"></canvas>
+        <figcaption class="viz__caption" aria-hidden="true">Front</figcaption>
+      </figure>
+      <p class="help" id="vizHelp">Click anywhere on the map to move the test sound there.</p>
+    </div>
+    <div class="test__controls">
+      <h2 class="card__title" id="testTitle">1. Headphone test</h2>
+      <p class="test__status" id="testStatus" role="status" aria-live="polite">Press a button to play a short loop.</p>
+      <div class="test__grid" role="group" aria-label="Play the test sound from">
+        <button class="btn btn--outline" type="button" data-az="-90">Left</button>
+        <button class="btn btn--outline" type="button" data-az="90">Right</button>
+        <button class="btn btn--outline" type="button" data-az="0">Front</button>
+        <button class="btn btn--outline" type="button" data-az="180">Behind</button>
+      </div>
+      <button class="btn btn--primary" type="button" id="circle">Circle around me</button>
+      <button class="btn btn--text" type="button" id="stop" disabled>Stop</button>
+      <p class="help">Left and right swapped? Your headphones are on backwards. Front and behind are the hardest to tell apart; that is normal.</p>
+    </div>
+  </section>
+
+  <section class="steps">
+    <article class="card step">
+      <h2 class="card__title">2. Pin the extension</h2>
+      <p>Click the puzzle icon in the Chrome toolbar, then the pin next to <strong>8D Infinity Audio</strong>. Clicking the icon opens the side panel.</p>
+    </article>
+    <article class="card step">
+      <h2 class="card__title">3. Play a song</h2>
+      <p>Open YouTube Music, play anything, and click the <strong>8D</strong> button in the player bar. Right-click it for presets.</p>
+      <button class="btn btn--primary" type="button" id="openMusic">Open YouTube Music</button>
+    </article>
+    <article class="card step">
+      <h2 class="card__title">Shortcuts</h2>
+      <ul class="keys" id="keys"></ul>
+      <button class="btn btn--outline btn--small" type="button" id="editKeys">Change shortcuts</button>
+    </article>
+  </section>
+</main>
+<script src="../src/shared.js"></script>
+<script src="../src/engine.js"></script>
+<script src="../panel/viz.js"></script>
+<script src="welcome.js"></script>
+</body>
+</html>

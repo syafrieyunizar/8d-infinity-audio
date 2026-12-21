@@ -1,21 +1,27 @@
 /* 8D Infinity Audio: side panel. */
 (function () {
   'use strict';
-  const { STORAGE_KEY, PRESETS, PATTERNS, LIMITS, DEFAULTS, clampSettings, matchPreset, stripLabel, sourcePositions } = self.I8D;
+  const I = self.I8D;
+  const { STORAGE_KEY, MEMORY_KEY, PRESETS, PATTERNS, LIMITS, DEFAULTS, CHOICES, clampSettings, matchPreset, stripLabel,
+    resolveSettings, planWrite, remember, memoryKeys, turnSeconds, describeAzimuth, SoundMap } = I;
   const $ = (id) => document.getElementById(id);
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  let s = Object.assign({}, DEFAULTS);
+  let global = Object.assign({}, DEFAULTS);   // stored settings
+  let memory = {};                             // stored song and artist entries
+  let s = Object.assign({}, DEFAULTS);         // what the playing track uses
+  let active = { scope: null, key: null };
   let tabId = null;
   let status = null;          // last reply from the content script
   let statusAt = 0;           // performance.now() of that reply
   let previewTheta = 0;       // local motion when no tab is playing
   let lastFrame = performance.now();
-  const trail = { left: [], right: [] };   // recent visualiser positions
 
   // ---------------------------------------------------------------------------
-  // Slider definitions. Rotation speed is shown fast-to-the-right, so its
-  // slider runs on the inverted value.
+  // Sliders. Rotation speed is shown fast-to-the-right, so its slider runs on
+  // the inverted value.
+  const fmt = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+  const round = (v, step) => +(Math.round(v / step) * step).toFixed(3);
   const SLIDERS = {
     speed: {
       toInput: (v) => LIMITS.speed.max + LIMITS.speed.min - v,
@@ -24,17 +30,17 @@
     },
     distance: { text: (v) => `${v.toFixed(1)} m` },
     room: { text: (v) => `${Math.round(v * 100)}%` },
+    height: { text: (v) => (v === 0 ? 'Flat' : `${Math.round(v * 100)}%`) },
+    azimuth: { step: 5, text: (v) => describeAzimuth(v) },
     mix: { text: (v) => `${Math.round(v * 100)}%` },
     spread: { text: (v) => `${v}°` },
     crossover: { text: (v) => `${v} Hz` },
   };
-  const round = (v, step) => +(Math.round(v / step) * step).toFixed(3);
-  const fmt = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 
   for (const [key, def] of Object.entries(SLIDERS)) {
     const el = $(key);
     const lim = LIMITS[key];
-    el.min = lim.min; el.max = lim.max; el.step = lim.step;
+    el.min = lim.min; el.max = lim.max; el.step = def.step || lim.step;
     el.addEventListener('input', () => {
       const raw = Number(el.value);
       const v = def.fromInput ? def.fromInput(raw) : raw;
@@ -44,14 +50,14 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Radio groups (presets and patterns), with arrow-key navigation.
+  // Radio groups, with arrow-key navigation and a roving tab stop.
   function radioGroup(container, items, cls, onPick) {
     const buttons = items.map(([id, label]) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = cls;
       b.setAttribute('role', 'radio');
-      b.dataset.id = id;
+      b.dataset.id = String(id);
       b.textContent = label;
       b.addEventListener('click', () => onPick(id));
       container.appendChild(b);
@@ -62,28 +68,40 @@
       if (!(e.key in keys)) return;
       e.preventDefault();
       const i = buttons.indexOf(document.activeElement);
-      let n = keys[e.key] === 'first' ? 0 : keys[e.key] === 'last' ? buttons.length - 1
+      const n = keys[e.key] === 'first' ? 0 : keys[e.key] === 'last' ? buttons.length - 1
         : (Math.max(i, 0) + keys[e.key] + buttons.length) % buttons.length;
+      if (buttons[n].disabled) return;
       buttons[n].focus();
-      onPick(buttons[n].dataset.id);
+      onPick(items[n][0]);
     });
-    return (selected) => {
+    const render = (selected, disabled = {}) => {
       buttons.forEach((b, i) => {
-        const on = b.dataset.id === selected;
+        const on = b.dataset.id === String(selected);
         b.setAttribute('aria-checked', String(on));
-        // Roving tabindex: the selected item (or the first) is the tab stop.
-        b.tabIndex = on || (!buttons.some((x) => x.dataset.id === selected) && i === 0) ? 0 : -1;
+        b.disabled = !!disabled[b.dataset.id];
+        b.tabIndex = on || (!buttons.some((x) => x.dataset.id === String(selected)) && i === 0) ? 0 : -1;
       });
     };
+    return render;
   }
 
   const renderPresets = radioGroup($('presets'), Object.entries(PRESETS).map(([k, p]) => [k, p.label]), 'segmented__item',
     (id) => update(Object.assign({ preset: id }, stripLabel(PRESETS[id])), true));
   const renderPatterns = radioGroup($('patterns'), Object.entries(PATTERNS).map(([k, p]) => [k, p.label]), 'chip',
     (id) => update({ pattern: id }, true));
+  const renderTempo = radioGroup($('tempoSync'), [['off', 'Off'], ['auto', 'Auto'], ['tap', 'Tap']], 'segmented__item',
+    (id) => update({ tempoSync: id }, true));
+  const renderBars = radioGroup($('bars'), CHOICES.barsPerTurn.map((n) => [n, n === 1 ? '1 bar' : `${n} bars`]), 'chip',
+    (n) => update({ barsPerTurn: n }, true));
+  const renderFocus = radioGroup($('focus'), [['all', 'Whole song'], ['vocals', 'Vocals']], 'segmented__item',
+    (id) => update({ focus: id }, true));
+  const renderCalm = radioGroup($('calm'), CHOICES.calmAfter.map((m) => [m, m ? `${m} min` : 'Off']), 'chip',
+    (m) => update({ calmAfter: m }, true));
+  const renderMemory = radioGroup($('memory'), [['off', 'Off'], ['song', 'This song'], ['artist', 'Artist']], 'segmented__item',
+    (scope) => setMemory(scope));
 
   // ---------------------------------------------------------------------------
-  // Switches
+  // Switches and buttons
   function bindSwitch(id, key) {
     $(id).addEventListener('click', () => update({ [key]: !s[key] }, true));
   }
@@ -91,7 +109,28 @@
   bindSwitch('bassMono', 'bassMono');
   bindSwitch('stereoOrbit', 'stereoOrbit');
 
-  // Theme: system, light or dark. The buttons are in the markup.
+  $('reset').addEventListener('click', () => update(Object.assign({ preset: 'classic' }, stripLabel(PRESETS.classic)), true));
+  $('hintClose').addEventListener('click', () => { update({ headphoneHintDismissed: true }, true); $('power').focus(); });
+  $('welcome').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('welcome/welcome.html') }));
+
+  // Tap tempo: the average of the last few taps; a pause of 2 s starts over.
+  let taps = [];
+  $('tap').addEventListener('click', () => {
+    const now = performance.now();
+    if (taps.length && now - taps[taps.length - 1] > 2000) taps = [];
+    taps.push(now);
+    if (taps.length > 8) taps.shift();
+    if (taps.length >= 2) {
+      const span = (taps[taps.length - 1] - taps[0]) / (taps.length - 1);
+      update({ tempoSync: 'tap', bpm: round(Math.min(LIMITS.bpm.max, Math.max(LIMITS.bpm.min, 60000 / span)), 0.1) });
+    }
+    $('tap').classList.remove('is-pulse');
+    void $('tap').offsetWidth;
+    $('tap').classList.add('is-pulse');
+  });
+
+  // ---------------------------------------------------------------------------
+  // Theme
   const themeButtons = [...document.querySelectorAll('.theme__btn')];
   themeButtons.forEach((b) => b.addEventListener('click', () => update({ theme: b.dataset.id }, true)));
   $('theme').addEventListener('keydown', (e) => {
@@ -116,39 +155,79 @@
     });
     const css = getComputedStyle(document.documentElement);
     const v = (n) => css.getPropertyValue(n).trim();
-    vizColors = {
-      head: v('--viz-head'), line: v('--viz-line'), ring: v('--viz-ring'),
-      dot: v('--viz-dot'), dotText: v('--viz-dot-text'), accent: v('--accent'),
-    };
+    vizColors = { line: v('--viz-line'), ring: v('--viz-ring'), dot: v('--viz-dot'), dotText: v('--viz-dot-text'), accent: v('--accent') };
   }
-
-  $('reset').addEventListener('click', () => update(Object.assign({ preset: 'classic' }, stripLabel(PRESETS.classic)), true));
-  $('hintClose').addEventListener('click', () => { update({ headphoneHintDismissed: true }, true); $('power').focus(); });
 
   // ---------------------------------------------------------------------------
   // State and storage
+  let pendingPatch = {};
   let writeTimer = null;
+
+  /** Change settings now on screen, and write them shortly after. */
   function update(patch, now = false) {
     s = clampSettings(Object.assign({}, s, patch));
     s.preset = matchPreset(s);
+    Object.assign(pendingPatch, patch);
+    if ('preset' in patch || Object.keys(patch).some((k) => I.PRESET_KEYS.includes(k))) pendingPatch.preset = s.preset;
     render();
     clearTimeout(writeTimer);
     if (now) flush(); else writeTimer = setTimeout(flush, 60);
   }
   function flush() {
     clearTimeout(writeTimer);
-    chrome.storage.local.set({ [STORAGE_KEY]: s });
+    if (!Object.keys(pendingPatch).length) return;
+    const write = planWrite(global, memory, active, pendingPatch);
+    pendingPatch = {};
+    if (write[STORAGE_KEY]) global = write[STORAGE_KEY];
+    if (write[MEMORY_KEY]) memory = write[MEMORY_KEY];
+    chrome.storage.local.set(write);
   }
 
+  /** Recompute what the playing track uses from storage. */
+  function resolve() {
+    const r = resolveSettings(global, memory, status && status.track);
+    active = { scope: r.scope, key: r.key };
+    s = r.settings;
+    s.preset = matchPreset(s);
+  }
+
+  function setMemory(scope) {
+    const track = status && status.track;
+    if (!track || !track.id) return;
+    flush();
+    const keys = memoryKeys(track);
+    let m = Object.assign({}, memory);
+    const label = [track.title, track.artist].filter(Boolean).join(' · ');
+    if (scope === 'off') {
+      // Forget whatever applies to this track (the artist entry too, if that was it).
+      if (active.key) delete m[active.key];
+      if (keys.song) delete m[keys.song];
+    } else if (scope === 'song') {
+      m = remember(m, keys.song, s, label);
+    } else if (scope === 'artist' && keys.artist) {
+      if (keys.song) delete m[keys.song];
+      m = remember(m, keys.artist, s, track.artist);
+    }
+    memory = m;
+    chrome.storage.local.set({ [MEMORY_KEY]: memory });
+    resolve();
+    render();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Render
   function render() {
     applyTheme();
-    // A new path starts from here; don't join it to the old one.
-    trail.left.length = 0; trail.right.length = 0;
+    map.clearTrail();
     setSwitch('power', s.enabled);
     setSwitch('bassMono', s.bassMono);
     setSwitch('stereoOrbit', s.stereoOrbit);
     renderPresets(s.preset);
     renderPatterns(s.pattern);
+    renderTempo(s.tempoSync);
+    renderBars(s.barsPerTurn);
+    renderFocus(s.focus);
+    renderCalm(s.calmAfter);
     $('customTag').hidden = s.preset !== 'custom';
 
     for (const [key, def] of Object.entries(SLIDERS)) {
@@ -162,10 +241,50 @@
       $(key + 'Out').textContent = text;
       el.setAttribute('aria-valuetext', text);
     }
-    setDisabled('spread', !s.stereoOrbit);
+
+    // Movement section: speed, tempo bars, or a fixed direction.
+    const point = s.pattern === 'point';
+    $('tempoBlock').hidden = point;
+    $('speedField').hidden = point || s.tempoSync !== 'off';
+    $('barsField').hidden = point || s.tempoSync === 'off';
+    $('azimuthField').hidden = !point;
+    $('tap').hidden = s.tempoSync !== 'tap';
+    renderTempoText();
+
+    setDisabled('spread', !s.stereoOrbit || s.focus === 'vocals');
+    $('stereoOrbit').disabled = s.focus === 'vocals';
     setDisabled('crossover', !s.bassMono);
     $('hint').hidden = !!s.headphoneHintDismissed;
+    renderSong();
     renderStatus();
+  }
+
+  function renderTempoText() {
+    let text = '';
+    if (s.tempoSync === 'tap') {
+      text = `${fmt(s.bpm)} BPM · ${fmt(round(turnSeconds(s, null), 0.1))} s`;
+    } else if (s.tempoSync === 'auto') {
+      const t = status && status.tempo;
+      if (t && t.bpm) text = `${Math.round(t.bpm)} BPM · ${fmt(round(turnSeconds(s, t.bpm), 0.1))} s`;
+      else text = status && status.state === 'running' ? 'Listening for the beat…' : 'Starts when a song plays';
+    }
+    $('tempoOut').textContent = text;
+  }
+
+  function renderSong() {
+    const track = status && status.track;
+    const has = !!(track && track.id);
+    $('songName').textContent = has
+      ? [track.title || 'Untitled', track.artist].filter(Boolean).join(' · ')
+      : 'No song playing';
+    $('songName').classList.toggle('is-empty', !has);
+    renderMemory(active.scope || 'off', { off: !has, song: !has, artist: !has || !track.artist });
+    $('songTag').hidden = !active.scope;
+    $('songTag').textContent = active.scope === 'artist' ? 'Artist' : 'Saved';
+    $('memoryHelp').textContent = !has ? 'Play a song to save settings for it.'
+      : active.scope === 'song' ? 'Changes you make now are saved for this song.'
+        : active.scope === 'artist' ? `Changes you make now are saved for every song by ${track.artist}.`
+          : 'Save the current sound for this song or this artist. It loads by itself next time.';
   }
 
   function setSwitch(id, on) { $(id).setAttribute('aria-checked', String(!!on)); }
@@ -188,14 +307,18 @@
   }
 
   async function poll() {
-    if (tabId == null || !SUPPORTED.test(tabUrl)) { status = null; renderStatus(); return; }
-    try {
-      status = await chrome.tabs.sendMessage(tabId, { type: 'i8d:status' });
-      statusAt = performance.now();
-    } catch (e) {
-      status = { state: 'not-injected' };
+    const prevTrack = JSON.stringify(status && status.track);
+    if (tabId == null || !SUPPORTED.test(tabUrl)) status = null;
+    else {
+      try {
+        status = await chrome.tabs.sendMessage(tabId, { type: 'i8d:status' });
+        statusAt = performance.now();
+      } catch (e) {
+        status = { state: 'not-injected' };
+      }
     }
-    renderStatus();
+    if (JSON.stringify(status && status.track) !== prevTrack) { flush(); resolve(); render(); }
+    else { renderStatus(); renderTempoText(); }
   }
 
   function renderStatus() {
@@ -224,6 +347,9 @@
       note = 'Click anywhere on the YouTube page to start the audio.';
     } else if (status.state === 'no-video' || status.state === 'idle') {
       text = `8D is on. Play something on ${status.site}.`;
+    } else if (status.calm && status.calm.factor > 1.001) {
+      text = 'Calm mode: slowing down';
+      live = true;
     } else {
       text = `Playing in 8D on ${status.site}`;
       live = true;
@@ -241,82 +367,30 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Visualiser
-  const canvas = $('viz');
-  const g = canvas.getContext('2d');
-  const TRAIL = 48;
-
+  // Sound map
   function currentTheta(now) {
     const m = status && status.motion;
-    if (m && s.enabled) return m.theta + 2 * Math.PI * m.rate * ((now - statusAt) / 1000);
-    if (s.enabled) previewTheta += (2 * Math.PI / s.speed) * ((now - lastFrame) / 1000);
-    return m ? m.theta : previewTheta;
-  }
-
-  function draw(now) {
-    const dpr = window.devicePixelRatio || 1;
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    if (canvas.width !== w * dpr) { canvas.width = w * dpr; canvas.height = h * dpr; }
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.clearRect(0, 0, w, h);
-
-    const cx = w / 2, cy = h / 2 + 6;
-    // Radial map: distance is measured from the edge of the head, so even
-    // close sources stay clear of it. 3.4 m reaches the edge of the panel.
-    const HEAD = 14, CLEAR = HEAD + 10;
-    const k = (h / 2 - 14 - CLEAR) / 3.4;
-    const toPx = (p) => {
-      const r = Math.hypot(p.x, p.z);
-      if (r < 1e-6) return { x: cx, y: cy - CLEAR };
-      const pr = CLEAR + r * k;
-      return { x: cx + (p.x / r) * pr, y: cy + (p.z / r) * pr };
-    };
-    const theta = currentTheta(now);
-    lastFrame = now;
-    const pos = sourcePositions(s, theta);
-
-    // Distance ring
-    g.strokeStyle = vizColors.ring;
-    g.setLineDash([2, 4]);
-    g.lineWidth = 1;
-    g.beginPath(); g.arc(cx, cy, CLEAR + s.distance * k, 0, Math.PI * 2); g.stroke();
-    g.setLineDash([]);
-
-    // Head: nose points to the front (up), ears left and right.
-    g.fillStyle = vizColors.head;
-    g.strokeStyle = vizColors.line;
-    g.lineWidth = 1.5;
-    g.beginPath(); g.moveTo(cx - 4, cy - HEAD + 1); g.lineTo(cx, cy - HEAD - 5); g.lineTo(cx + 4, cy - HEAD + 1); g.stroke();
-    g.beginPath(); g.ellipse(cx - HEAD - 1, cy, 2.5, 5, 0, 0, Math.PI * 2); g.fill(); g.stroke();
-    g.beginPath(); g.ellipse(cx + HEAD + 1, cy, 2.5, 5, 0, 0, Math.PI * 2); g.fill(); g.stroke();
-    g.beginPath(); g.arc(cx, cy, HEAD, 0, Math.PI * 2); g.fill(); g.stroke();
-
-    const sources = s.stereoOrbit && s.spread > 0 ? ['left', 'right'] : ['left'];
-    for (const key of sources) {
-      const p = toPx(pos[key]);
-      const t = trail[key];
-      if (s.enabled && !reduceMotion) { t.push(p); if (t.length > TRAIL) t.shift(); } else t.length = 0;
-      for (let i = 1; i < t.length; i++) {
-        g.globalAlpha = i / t.length;
-        g.strokeStyle = vizColors.accent;
-        g.lineWidth = 3;
-        g.lineCap = 'round';
-        g.beginPath(); g.moveTo(t[i - 1].x, t[i - 1].y); g.lineTo(t[i].x, t[i].y); g.stroke();
-      }
-      g.globalAlpha = 1;
-      g.fillStyle = vizColors.dot;
-      g.beginPath(); g.arc(p.x, p.y, 8, 0, Math.PI * 2); g.fill();
-      if (sources.length === 2) {
-        g.fillStyle = vizColors.dotText;
-        g.font = "500 10px 'Sometype Mono', monospace";
-        g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(key === 'left' ? 'L' : 'R', p.x, p.y + 0.5);
-      }
+    let theta;
+    if (m && s.enabled) theta = m.theta + 2 * Math.PI * m.rate * ((now - statusAt) / 1000);
+    else {
+      const turn = turnSeconds(s, status && status.tempo && status.tempo.bpm);
+      if (s.enabled && Number.isFinite(turn)) previewTheta += (2 * Math.PI / turn) * ((now - lastFrame) / 1000);
+      theta = m ? m.theta : previewTheta;
     }
+    lastFrame = now;
+    return theta;
   }
+
+  const map = new SoundMap($('viz'), {
+    settings: () => s,
+    theta: currentTheta,
+    colors: () => vizColors,
+    onChange: (patch, done) => { if (Object.keys(patch).length) update(patch, done); else flush(); },
+    announce: (text) => { $('vizLive').textContent = text; },
+  });
 
   function loop(now) {
-    draw(now);
+    map.draw(now);
     if (reduceMotion) setTimeout(() => requestAnimationFrame(loop), 250);
     else requestAnimationFrame(loop);
   }
@@ -324,9 +398,10 @@
   // ---------------------------------------------------------------------------
   // Boot
   (async function init() {
-    const res = await chrome.storage.local.get(STORAGE_KEY);
-    s = clampSettings(res[STORAGE_KEY] || {});
-    s.preset = matchPreset(s);
+    const res = await chrome.storage.local.get([STORAGE_KEY, MEMORY_KEY]);
+    global = clampSettings(res[STORAGE_KEY] || {});
+    memory = res[MEMORY_KEY] || {};
+    resolve();
     $('power').disabled = false;
     $('app').setAttribute('aria-busy', 'false');
     render();
@@ -340,11 +415,14 @@
     requestAnimationFrame(loop);
   })();
 
-  // Changes made elsewhere (player bar button, Alt+8).
+  // Changes made elsewhere (player bar button and menu, shortcut, other windows).
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local' || !changes[STORAGE_KEY]) return;
-    const next = clampSettings(changes[STORAGE_KEY].newValue || {});
-    next.preset = matchPreset(next);
-    if (JSON.stringify(next) !== JSON.stringify(s)) { s = next; render(); }
+    if (area !== 'local' || Object.keys(pendingPatch).length) return;
+    if (!changes[STORAGE_KEY] && !changes[MEMORY_KEY]) return;
+    if (changes[STORAGE_KEY]) global = clampSettings(changes[STORAGE_KEY].newValue || {});
+    if (changes[MEMORY_KEY]) memory = changes[MEMORY_KEY].newValue || {};
+    const before = JSON.stringify(s);
+    resolve();
+    if (JSON.stringify(s) !== before) render();
   });
 })();

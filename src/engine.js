@@ -4,11 +4,16 @@
  * Signal flow
  *
  *   input ─┬─ bypass ─────────────────────────────────────────────────────┐
- *          └─ split L/R ─ highpass ─ HRTF panner L ─┐                     │
- *                       ─ highpass ─ HRTF panner R ─┼─ dry ─┐             │
- *                                                   └─ send ─ reverb ─┤   │
- *          └─ lowpass (bass, mono, centred) ───────────────────────────┤   │
- *                                         wet ─ compressor ─ limiter ─ out┘
+ *          ├─ split L/R ─ focus matrix ─ highpass ─ HRTF panner L ─┐       │
+ *          │                           ─ highpass ─ HRTF panner R ─┼─ dry ─┤
+ *          │                                                       └─ send ─ reverb ─┤
+ *          ├─ side (L-R), static, only with vocals focus ─────────────────┤
+ *          └─ lowpass (bass, mono, centred) ───────────────────────────────┤
+ *                                             wet ─ compressor ─ limiter ─ out
+ *
+ * Focus "all": L and R are two sources circling as a pair.
+ * Focus "vocals": the mid (L+R) circles alone, the side (L-R) stays wide
+ * and still, so the centred vocal moves and the band stays put.
  *
  * Motion runs on the audio thread: oscillators drive the panners' position
  * AudioParams, so it stays smooth in background tabs (no JS timers).
@@ -16,7 +21,7 @@
  */
 (function (root) {
   'use strict';
-  const { PATTERNS, clampSettings } = root.I8D;
+  const { PATTERNS, clampSettings, azimuthPoint, effectiveSpread, turnSeconds } = root.I8D;
 
   const RAMP = 0.08;        // time constant for parameter changes, seconds
   const FADE = 0.4;         // on/off crossfade, seconds
@@ -61,9 +66,29 @@
       this.bassLevel = g(1);
       this.bassMono.connect(this.bassLevel);
 
-      // Highs: split L/R, each through its own HRTF panner.
+      // Highs: split L/R, mix them through the focus matrix, then one HRTF
+      // panner each.
       const splitter = new ChannelSplitterNode(ctx, { numberOfOutputs: 2 });
       this.input.connect(splitter);
+      this.fm = { ll: g(1), lr: g(0), rl: g(0), rr: g(1) };
+      const toL = g(1), toR = g(1);
+      splitter.connect(this.fm.ll, 0).connect(toL);
+      splitter.connect(this.fm.lr, 1).connect(toL);
+      splitter.connect(this.fm.rl, 0).connect(toR);
+      splitter.connect(this.fm.rr, 1).connect(toR);
+
+      // Side signal (L-R)/2, played back still and wide with vocals focus.
+      const side = g(1);
+      splitter.connect(g(0.5), 0).connect(side);
+      splitter.connect(g(-0.5), 1).connect(side);
+      this.sideHp = [bq('highpass', 150), bq('highpass', 150)];
+      const merger = new ChannelMergerNode(ctx, { numberOfInputs: 2 });
+      side.connect(this.sideHp[0]).connect(this.sideHp[1]);
+      this.sideHp[1].connect(g(1)).connect(merger, 0, 0);
+      this.sideHp[1].connect(g(-1)).connect(merger, 0, 1);
+      this.sideLevel = g(0);
+      merger.connect(this.sideLevel);
+
       const panner = () => new PannerNode(ctx, {
         panningModel: 'HRTF',
         distanceModel: 'inverse',
@@ -73,8 +98,8 @@
       });
       this.panL = panner();
       this.panR = panner();
-      splitter.connect(this.hp[0], 0).connect(this.hp[1]).connect(this.panL);
-      splitter.connect(this.hp[2], 1).connect(this.hp[3]).connect(this.panR);
+      toL.connect(this.hp[0]).connect(this.hp[1]).connect(this.panL);
+      toR.connect(this.hp[2]).connect(this.hp[3]).connect(this.panR);
 
       const ear = ctx.listener;
       if (ear.forwardZ) { ear.forwardX.value = 0; ear.forwardY.value = 0; ear.forwardZ.value = -1; }
@@ -95,6 +120,7 @@
       this.mixBus = g(1);
       this.moving.connect(this.mixBus);
       this.bassLevel.connect(this.mixBus);
+      this.sideLevel.connect(this.mixBus);
       returnLp.connect(this.mixBus);
 
       this.comp = new DynamicsCompressorNode(ctx, { threshold: -18, knee: 6, ratio: 3, attack: 0.01, release: 0.25 });
@@ -127,6 +153,21 @@
       this.busZ.connect(m.rzz).connect(this.panR.positionZ);
       this.busX.connect(m.rzx).connect(this.panR.positionZ);
 
+      // Height: rises and falls once every two turns (half the rate), or a
+      // fixed offset for the Point pattern.
+      this.busY = g(1);
+      this.busY.connect(this.panL.positionY);
+      this.busY.connect(this.panR.positionY);
+      const yOsc = new OscillatorNode(ctx, { frequency: 0 });
+      const half = g(0.5);
+      this.rateSrc.connect(half).connect(yOsc.frequency);
+      this.yMove = g(0);
+      this.yFixed = new ConstantSourceNode(ctx, { offset: 0 });
+      yOsc.connect(this.yMove).connect(this.busY);
+      this.yFixed.connect(this.busY);
+      yOsc.start();
+      this.yFixed.start();
+
       this.layer = null;            // current pattern's oscillators
       this.patternId = null;
     }
@@ -142,12 +183,13 @@
         theta: this.theta(),
         rate: this.rate,
         pattern: this.patternId,
+        turnSeconds: this.rate ? 1 / this.rate : null,
         enabled: this.enabled,
       };
     }
 
     /** Apply a full settings object. Safe to call often. */
-    apply(raw, { immediate = false } = {}) {
+    apply(raw, { immediate = false, turn } = {}) {
       const s = clampSettings(raw);
       const prev = this.settings;
       this.settings = s;
@@ -160,7 +202,10 @@
 
       // Speed: re-anchor the phase, then change the rate in one step so the
       // position never jumps.
-      const rate = 1 / s.speed;
+      // `turn` (seconds per turn) comes from the content script when tempo
+      // sync or calm mode changes it; Infinity means no rotation.
+      const secs = turn !== undefined ? turn : turnSeconds(s, null);
+      const rate = Number.isFinite(secs) && secs > 0 ? 1 / secs : 0;
       if (rate !== this.rate) {
         this.theta0 = this.theta(now);
         this.t0 = now;
@@ -171,13 +216,31 @@
 
       // Pattern
       if (s.pattern !== this.patternId) this.setPattern(s.pattern, immediate);
+      else if (s.pattern === 'point' && this.layer) {
+        const pt = azimuthPoint(s.azimuth);
+        set(this.layer.baseX.offset, pt.x);
+        set(this.layer.baseZ.offset, pt.z);
+      }
+
+      // Height
+      const lift = s.height * s.distance * 0.8;
+      set(this.yMove.gain, s.pattern === 'point' ? 0 : lift);
+      set(this.yFixed.offset, s.pattern === 'point' ? lift : 0);
+
+      // Focus matrix
+      const vocals = s.focus === 'vocals';
+      set(this.fm.ll.gain, vocals ? 0.5 : 1);
+      set(this.fm.lr.gain, vocals ? 0.5 : 0);
+      set(this.fm.rl.gain, vocals ? 0.5 : 0);
+      set(this.fm.rr.gain, vocals ? 0.5 : 1);
+      set(this.sideLevel.gain, vocals ? 1 : 0);
 
       // Radius
       set(this.busX.gain, s.distance);
       set(this.busZ.gain, s.distance);
 
       // Stereo pair rotation
-      const half = s.stereoOrbit ? (s.spread * Math.PI) / 360 : 0;
+      const half = (effectiveSpread(s) * Math.PI) / 360;
       const c = Math.cos(half), sn = Math.sin(half);
       const m = this.m;
       // L = rotate(-half): x' = c*x + s*z, z' = c*z - s*x
@@ -190,6 +253,7 @@
       for (const f of this.lp) set(f.frequency, xo);
       // With bass centring off, the full band goes through the panners.
       for (const f of this.hp) set(f.frequency, s.bassMono ? xo : 10);
+      for (const f of this.sideHp) set(f.frequency, s.bassMono ? xo : 10);
       set(this.bassLevel.gain, s.bassMono ? 1 : 0);
 
       // Room: further away means more reverb relative to the direct sound.
@@ -215,8 +279,9 @@
       const theta = this.theta(start);
       const nodes = [];
 
-      const baseX = new ConstantSourceNode(ctx, { offset: p.base.x });
-      const baseZ = new ConstantSourceNode(ctx, { offset: p.base.z });
+      const base = p.fixed ? azimuthPoint(this.settings ? this.settings.azimuth : 0) : p.base;
+      const baseX = new ConstantSourceNode(ctx, { offset: base.x });
+      const baseZ = new ConstantSourceNode(ctx, { offset: base.z });
       const lx = new GainNode(ctx), lz = new GainNode(ctx);
       baseX.connect(lx); baseZ.connect(lz);
       nodes.push(baseX, baseZ);
@@ -265,7 +330,7 @@
           for (const lv of old.levels) lv.disconnect();
         }, (stopAt - ctx.currentTime) * 1000 + 200);
       }
-      this.layer = { nodes, levels: [levelX, levelZ] };
+      this.layer = { nodes, levels: [levelX, levelZ], baseX, baseZ };
       this.patternId = id;
     }
   }

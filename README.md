@@ -13,7 +13,9 @@
 
 <img src="docs/panel-light.png" alt="Side panel, light theme" width="300">&nbsp;&nbsp;<img src="docs/panel-dark.png" alt="Side panel, dark theme" width="300">
 
-<img src="docs/player-button.png" alt="8D button in the YouTube Music player bar" width="380">
+<img src="docs/player-menu.png" alt="8D button and quick menu in the YouTube Music player bar" width="380">
+
+<img src="docs/welcome.png" alt="Welcome page with headphone test" width="640">
 
 </div>
 
@@ -34,9 +36,15 @@ Requires Chrome 116 or later on desktop.
 
 ### Use
 
-- Play a song on [music.youtube.com](https://music.youtube.com) and click the **8D** button in the player bar.
-- Click the extension icon to open the **side panel**: on/off, live view of where the sound is, presets, speed, distance, room, and light or dark theme.
-- Press <kbd>Alt</kbd> + <kbd>8</kbd> to turn 8D on or off from anywhere.
+- Play a song on [music.youtube.com](https://music.youtube.com) and click the **8D** button in the player bar. Right-click it (or press and hold) for presets and movement.
+- Click the extension icon to open the **side panel**, with light and dark themes.
+- **Sound map:** drag L or R further or closer to change distance, or towards or away from each other to change width. Click anywhere else to place the sound at a fixed spot.
+- **Sync to tempo:** *Auto* detects the beat, *Tap* follows your taps; one turn lasts 1, 2, 4 or 8 bars.
+- **Height:** the sound also rises and falls.
+- **This song:** remember the current sound for this song or for every song by the artist.
+- **Advanced:** movement (Circle, Infinity, Pendulum, Drift, Point), *Vocals* focus (only the vocal circles, the band stays wide), calm mode (rotation slows after 15, 30 or 60 minutes).
+- <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>8</kbd> turns 8D on or off; <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>9</kbd> opens the side panel.
+- A welcome page with a **headphone test** opens after install; reopen it from the side panel.
 - Tabs that were open before installing need a reload.
 
 ### Update
@@ -60,9 +68,15 @@ Butuh Chrome 116 atau lebih baru, versi desktop.
 
 ### Cara pakai
 
-- Putar lagu di [music.youtube.com](https://music.youtube.com), lalu klik tombol **8D** di player bar.
-- Klik ikon ekstensi untuk membuka **side panel**: on/off, tampilan posisi suara secara langsung, preset, kecepatan, jarak, ruang, dan tema terang atau gelap.
-- Tekan <kbd>Alt</kbd> + <kbd>8</kbd> untuk menyalakan atau mematikan 8D dari mana saja.
+- Putar lagu di [music.youtube.com](https://music.youtube.com), lalu klik tombol **8D** di player bar. Klik kanan (atau tekan dan tahan) untuk preset dan pola gerak.
+- Klik ikon ekstensi untuk membuka **side panel**, dengan tema terang dan gelap.
+- **Peta suara:** seret L atau R menjauh atau mendekat untuk mengatur jarak, atau saling menjauh dan mendekat untuk mengatur lebar. Klik di tempat lain untuk menaruh suara di satu titik.
+- **Sinkron tempo:** *Auto* mendeteksi ketukan, *Tap* mengikuti ketukanmu; satu putaran = 1, 2, 4 atau 8 bar.
+- **Height:** suara juga naik dan turun.
+- **This song:** simpan setelan suara untuk lagu ini, atau untuk semua lagu dari artisnya.
+- **Advanced:** pola gerak (Circle, Infinity, Pendulum, Drift, Point), fokus *Vocals* (hanya vokal yang berputar, musik tetap lebar), mode tenang (putaran melambat setelah 15, 30 atau 60 menit).
+- <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>8</kbd> menyalakan atau mematikan 8D; <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>9</kbd> membuka side panel.
+- Halaman sambutan dengan **tes headphone** terbuka setelah install; bisa dibuka lagi dari side panel.
 - Tab yang sudah terbuka sebelum ekstensi dipasang perlu di-reload.
 
 ### Cara update
@@ -82,18 +96,23 @@ Download ZIP lagi, timpa folder lama, lalu klik reload (↻) pada kartu 8D Infin
 | Motion on the audio thread | Oscillators drive the panners' position, so rotation stays smooth in background tabs |
 | Click-free changes | Speed re-anchors phase, patterns morph over 0.6 s, on/off is a 0.4 s crossfade with an untouched bypass path |
 | Loudness matched | Every preset is within ±0.5 dB of the original; limiter at -1.5 dBFS |
+| Vocals focus (mid/side) | The mid (L+R) circles alone while the side (L-R) stays wide and still |
+| Tempo detection | Bass onsets autocorrelated over 10 s; one turn = whole bars, folded into 3–20 s |
 
 ### Project layout
 
 ```
 manifest.json
-background.js          side panel, toolbar icon and badge, Alt+8
-src/shared.js          presets, limits, motion patterns
+background.js          side panel, toolbar icon and badge, shortcuts, welcome page on install
+src/shared.js          presets, limits, motion patterns, song and artist memory
+src/tempo.js           tempo detection
 src/engine.js          Web Audio engine
-src/content.js         connects the engine to the page, player bar button
-src/content.css        player bar button
-panel/                 side panel UI (light and dark)
+src/content.js         connects the engine to the page, player bar button and menu
+src/content.css        player bar button and menu
+panel/                 side panel UI (light and dark), sound map (viz.js)
+welcome/               welcome page and headphone test
 fonts/                 Plus Jakarta Sans, Inter, Sometype Mono (SIL OFL 1.1, licenses included)
 DESIGN.md              design tokens and rules
 test/engine-test.html  offline render tests (loudness, rotation, clicks)
+test/tempo.test.js     tempo detection test (node test/tempo.test.js)
 ```
