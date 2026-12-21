@@ -1,6 +1,6 @@
 /*
  * 8D Infinity Audio: shared definitions.
- * Loaded by the content script, the popup and the service worker
+ * Loaded by the content script, the side panel and the service worker
  * (classic scripts, so everything hangs off one global namespace).
  */
 (function (root) {
@@ -42,11 +42,11 @@
   const PRESET_KEYS = ['speed', 'distance', 'room', 'mix', 'bassMono', 'crossover', 'pattern', 'stereoOrbit', 'spread'];
 
   const DEFAULTS = Object.assign(
-    { enabled: true, preset: 'classic', headphoneHintDismissed: false },
+    { enabled: true, preset: 'classic', headphoneHintDismissed: false, theme: 'system' },
     stripLabel(PRESETS.classic)
   );
 
-  /** Limits shared by the popup sliders and the engine's own clamping. */
+  /** Limits shared by the side panel sliders and the engine's own clamping. */
   const LIMITS = {
     speed: { min: 3, max: 20, step: 0.5 },
     distance: { min: 1, max: 3, step: 0.1 },
@@ -160,6 +160,7 @@
     out.enabled = !!out.enabled;
     out.bassMono = !!out.bassMono;
     out.stereoOrbit = !!out.stereoOrbit;
+    if (!['system', 'light', 'dark'].includes(out.theme)) out.theme = 'system';
     return out;
   }
 

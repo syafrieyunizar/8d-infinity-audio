@@ -1,32 +1,34 @@
-/* 8D Infinity Audio: player bar button. Tokens follow DESIGN.md. */
+/* 8D Infinity Audio: player bar button. Tokens follow DESIGN.md; the
+ * button sits on YouTube's dark player bar, so it uses the dark roles.
+ * Violet marks the "on" state as border, icon and a light tint, never a fill. */
 .i8d-btn {
-  --i8d-text-primary: #ffffff;
-  --i8d-text-secondary: #f1f1f1;
-  --i8d-text-tertiary: #909090;
-  --i8d-text-inverse: #030303;
-  --i8d-surface-base: #000000;
-  --i8d-surface-strong: #212121;
-  --i8d-space-2: 4px;
-  --i8d-space-3: 8px;
-  --i8d-space-4: 12px;
-  --i8d-radius-lg: 25px;
-  --i8d-font-size-md: 13.33px;
+  --i8d-canvas-white: #ffffff;
+  --i8d-cloud-gray: #e8e8e8;
+  --i8d-ash-gray: #838383;
+  --i8d-ink-black: #202020;
+  --i8d-slate-gray: #292d34;
+  --i8d-electric-violet: #7b68ee;
+  --i8d-spacing-4: 4px;
+  --i8d-spacing-8: 8px;
+  --i8d-spacing-12: 12px;
+  --i8d-radius-3xl: 30px;
+  --i8d-text-caption: 13px;
   --i8d-motion-instant: 200ms;
 
   all: unset;
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
-  gap: var(--i8d-space-2);
+  gap: var(--i8d-spacing-4);
   height: 32px;
   min-width: 32px;
-  margin: 0 var(--i8d-space-3);
-  padding: 0 var(--i8d-space-4) 0 var(--i8d-space-3);
-  border: 1px solid var(--i8d-text-tertiary);
-  border-radius: var(--i8d-radius-lg);
+  margin: 0 var(--i8d-spacing-8);
+  padding: 0 var(--i8d-spacing-12) 0 var(--i8d-spacing-8);
+  border: 1.5px solid var(--i8d-ash-gray);
+  border-radius: var(--i8d-radius-3xl);
   background: transparent;
-  color: var(--i8d-text-secondary);
-  font: 500 var(--i8d-font-size-md)/1 Roboto, Arial, sans-serif;
+  color: var(--i8d-cloud-gray);
+  font: 600 var(--i8d-text-caption)/1 Inter, Roboto, Arial, sans-serif;
   letter-spacing: 0.02em;
   cursor: pointer;
   user-select: none;
@@ -39,15 +41,16 @@
 .i8d-btn svg { flex: none; }
 
 /* hover */
-.i8d-btn:hover { background: rgba(255, 255, 255, 0.1); color: var(--i8d-text-primary); border-color: var(--i8d-text-secondary); }
+.i8d-btn:hover { background: rgba(255, 255, 255, 0.08); color: var(--i8d-canvas-white); border-color: var(--i8d-cloud-gray); }
 /* focus-visible */
-.i8d-btn:focus-visible { outline: 2px solid var(--i8d-text-primary); outline-offset: 2px; }
+.i8d-btn:focus-visible { outline: 2px solid var(--i8d-electric-violet); outline-offset: 2px; }
 /* active (pressed down) */
 .i8d-btn:active { transform: scale(0.96); }
 
 /* on */
-.i8d-btn.is-on { background: var(--i8d-text-primary); color: var(--i8d-text-inverse); border-color: var(--i8d-text-primary); }
-.i8d-btn.is-on:hover { background: var(--i8d-text-secondary); border-color: var(--i8d-text-secondary); }
+.i8d-btn.is-on { background: rgba(123, 104, 238, 0.16); color: var(--i8d-canvas-white); border-color: var(--i8d-electric-violet); }
+.i8d-btn.is-on svg { color: var(--i8d-electric-violet); }
+.i8d-btn.is-on:hover { background: rgba(123, 104, 238, 0.26); }
 
 /* loading: waiting for a click to start audio */
 .i8d-btn__spinner { display: none; }
@@ -65,15 +68,15 @@
 .i8d-btn.is-error,
 .i8d-btn[aria-disabled="true"] {
   background: transparent;
-  color: var(--i8d-text-tertiary);
+  color: var(--i8d-ash-gray);
   border-style: dashed;
-  border-color: var(--i8d-text-tertiary);
+  border-color: var(--i8d-ash-gray);
   cursor: not-allowed;
   transform: none;
 }
 
 /* YouTube player controls are taller and use their own flex row. */
-.i8d-btn--yt { height: 28px; margin: 0 var(--i8d-space-3); position: relative; top: -2px; }
+.i8d-btn--yt { height: 28px; margin: 0 var(--i8d-spacing-8); position: relative; top: -2px; }
 .ytp-right-controls .i8d-btn--yt { align-self: center; top: 0; }
 
 /* Fallback when the player bar cannot be found. */
@@ -82,7 +85,7 @@
   right: 16px;
   bottom: 88px;
   z-index: 2147483000;
-  background: var(--i8d-surface-strong);
+  background: var(--i8d-ink-black);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
 }
 

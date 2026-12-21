@@ -1,4 +1,4 @@
-/* 8D Infinity Audio: popup. */
+/* 8D Infinity Audio: side panel. */
 (function () {
   'use strict';
   const { STORAGE_KEY, PRESETS, PATTERNS, LIMITS, DEFAULTS, clampSettings, matchPreset, stripLabel, sourcePositions } = self.I8D;
@@ -11,6 +11,7 @@
   let statusAt = 0;           // performance.now() of that reply
   let previewTheta = 0;       // local motion when no tab is playing
   let lastFrame = performance.now();
+  const trail = { left: [], right: [] };   // recent visualiser positions
 
   // ---------------------------------------------------------------------------
   // Slider definitions. Rotation speed is shown fast-to-the-right, so its
@@ -90,6 +91,37 @@
   bindSwitch('bassMono', 'bassMono');
   bindSwitch('stereoOrbit', 'stereoOrbit');
 
+  // Theme: system, light or dark. The buttons are in the markup.
+  const themeButtons = [...document.querySelectorAll('.theme__btn')];
+  themeButtons.forEach((b) => b.addEventListener('click', () => update({ theme: b.dataset.id }, true)));
+  $('theme').addEventListener('keydown', (e) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const i = themeButtons.findIndex((b) => b.dataset.id === s.theme);
+    const next = themeButtons[(i + step + themeButtons.length) % themeButtons.length];
+    next.focus();
+    update({ theme: next.dataset.id }, true);
+  });
+  const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+  darkQuery.addEventListener('change', () => applyTheme());
+  let vizColors = null;
+  function applyTheme() {
+    const resolved = s.theme === 'system' ? (darkQuery.matches ? 'dark' : 'light') : s.theme;
+    document.documentElement.dataset.theme = resolved;
+    themeButtons.forEach((b) => {
+      const on = b.dataset.id === s.theme;
+      b.setAttribute('aria-checked', String(on));
+      b.tabIndex = on ? 0 : -1;
+    });
+    const css = getComputedStyle(document.documentElement);
+    const v = (n) => css.getPropertyValue(n).trim();
+    vizColors = {
+      head: v('--viz-head'), line: v('--viz-line'), ring: v('--viz-ring'),
+      dot: v('--viz-dot'), dotText: v('--viz-dot-text'), accent: v('--accent'),
+    };
+  }
+
   $('reset').addEventListener('click', () => update(Object.assign({ preset: 'classic' }, stripLabel(PRESETS.classic)), true));
   $('hintClose').addEventListener('click', () => { update({ headphoneHintDismissed: true }, true); $('power').focus(); });
 
@@ -109,6 +141,9 @@
   }
 
   function render() {
+    applyTheme();
+    // A new path starts from here; don't join it to the old one.
+    trail.left.length = 0; trail.right.length = 0;
     setSwitch('power', s.enabled);
     setSwitch('bassMono', s.bassMono);
     setSwitch('stereoOrbit', s.stereoOrbit);
@@ -209,8 +244,7 @@
   // Visualiser
   const canvas = $('viz');
   const g = canvas.getContext('2d');
-  const trail = { left: [], right: [] };
-  const TRAIL = 36;
+  const TRAIL = 48;
 
   function currentTheta(now) {
     const m = status && status.motion;
@@ -242,15 +276,15 @@
     const pos = sourcePositions(s, theta);
 
     // Distance ring
-    g.strokeStyle = 'rgba(144,144,144,0.5)';
+    g.strokeStyle = vizColors.ring;
     g.setLineDash([2, 4]);
     g.lineWidth = 1;
     g.beginPath(); g.arc(cx, cy, CLEAR + s.distance * k, 0, Math.PI * 2); g.stroke();
     g.setLineDash([]);
 
     // Head: nose points to the front (up), ears left and right.
-    g.fillStyle = '#000';
-    g.strokeStyle = '#909090';
+    g.fillStyle = vizColors.head;
+    g.strokeStyle = vizColors.line;
     g.lineWidth = 1.5;
     g.beginPath(); g.moveTo(cx - 4, cy - HEAD + 1); g.lineTo(cx, cy - HEAD - 5); g.lineTo(cx + 4, cy - HEAD + 1); g.stroke();
     g.beginPath(); g.ellipse(cx - HEAD - 1, cy, 2.5, 5, 0, 0, Math.PI * 2); g.fill(); g.stroke();
@@ -263,15 +297,18 @@
       const t = trail[key];
       if (s.enabled && !reduceMotion) { t.push(p); if (t.length > TRAIL) t.shift(); } else t.length = 0;
       for (let i = 1; i < t.length; i++) {
-        g.strokeStyle = `rgba(255,255,255,${(i / t.length) * 0.5})`;
-        g.lineWidth = 2;
+        g.globalAlpha = i / t.length;
+        g.strokeStyle = vizColors.accent;
+        g.lineWidth = 3;
+        g.lineCap = 'round';
         g.beginPath(); g.moveTo(t[i - 1].x, t[i - 1].y); g.lineTo(t[i].x, t[i].y); g.stroke();
       }
-      g.fillStyle = '#fff';
+      g.globalAlpha = 1;
+      g.fillStyle = vizColors.dot;
       g.beginPath(); g.arc(p.x, p.y, 8, 0, Math.PI * 2); g.fill();
       if (sources.length === 2) {
-        g.fillStyle = '#030303';
-        g.font = '500 9px Roboto, Arial, sans-serif';
+        g.fillStyle = vizColors.dotText;
+        g.font = "500 10px 'Sometype Mono', monospace";
         g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillText(key === 'left' ? 'L' : 'R', p.x, p.y + 0.5);
       }
@@ -296,6 +333,10 @@
     await findTab();
     await poll();
     setInterval(poll, 500);
+    const refresh = async () => { await findTab(); await poll(); };
+    chrome.tabs.onActivated.addListener(refresh);
+    chrome.tabs.onUpdated.addListener((id, info) => { if (id === tabId || info.url) refresh(); });
+    chrome.windows.onFocusChanged.addListener(refresh);
     requestAnimationFrame(loop);
   })();
 

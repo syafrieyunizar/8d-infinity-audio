@@ -117,7 +117,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Messages from the popup
+  // Messages from the side panel
 
   chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     if (msg && msg.type === 'i8d:status') {

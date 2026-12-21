@@ -136,7 +136,7 @@
       return this.theta0 + TWO_PI * this.rate * (t - this.t0);
     }
 
-    /** Snapshot for the popup visualiser. */
+    /** Snapshot for the side panel visualiser. */
     motion() {
       return {
         theta: this.theta(),

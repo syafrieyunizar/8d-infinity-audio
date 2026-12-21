@@ -1,7 +1,10 @@
-/* 8D Infinity Audio: service worker. Keeps the toolbar icon in step with the
- * on/off setting and handles the Alt+8 shortcut. */
+/* 8D Infinity Audio: service worker. Opens the side panel from the toolbar
+ * icon, keeps the icon in step with the on/off setting and handles Alt+8. */
 importScripts('src/shared.js');
 const { STORAGE_KEY, DEFAULTS, clampSettings } = self.I8D;
+
+// Clicking the toolbar icon opens the side panel (there is no popup).
+chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
 
 async function getSettings() {
   const res = await chrome.storage.local.get(STORAGE_KEY);
@@ -14,8 +17,8 @@ async function paint(enabled) {
   for (const s of sizes) path[s] = `icons/icon${enabled ? '' : '-off'}-${s}.png`;
   await chrome.action.setIcon({ path });
   await chrome.action.setBadgeText({ text: enabled ? '8D' : '' });
-  await chrome.action.setBadgeBackgroundColor({ color: '#ffffff' });
-  if (chrome.action.setBadgeTextColor) await chrome.action.setBadgeTextColor({ color: '#030303' });
+  await chrome.action.setBadgeBackgroundColor({ color: '#202020' });
+  if (chrome.action.setBadgeTextColor) await chrome.action.setBadgeTextColor({ color: '#ffffff' });
   await chrome.action.setTitle({ title: `8D Infinity Audio: ${enabled ? 'on' : 'off'} (Alt+8)` });
 }
 
