@@ -23,10 +23,9 @@
   <section class="card test" aria-labelledby="testTitle">
     <div class="test__map">
       <figure class="viz">
-        <canvas id="viz" tabindex="0" role="group" aria-roledescription="sound map" aria-label="Test sound position. You are in the middle, facing up." aria-describedby="vizHelp"></canvas>
-        <figcaption class="viz__caption" aria-hidden="true">Front</figcaption>
+        <canvas id="viz" tabindex="0" role="group" aria-roledescription="sound map" aria-label="Test sound position in 3D. You are in the middle, seen from behind." aria-describedby="vizHelp"></canvas>
       </figure>
-      <p class="help" id="vizHelp">Click anywhere on the map to move the test sound there.</p>
+      <p class="help" id="vizHelp">Drag the ball to move the test sound. Drag elsewhere to turn the view, double-click to reset it.</p>
     </div>
     <div class="test__controls">
       <h2 class="card__title" id="testTitle">1. Headphone test</h2>
@@ -36,10 +35,12 @@
         <button class="btn btn--outline" type="button" data-az="90">Right</button>
         <button class="btn btn--outline" type="button" data-az="0">Front</button>
         <button class="btn btn--outline" type="button" data-az="180">Behind</button>
+        <button class="btn btn--outline" type="button" data-az="0" data-el="75">Above</button>
+        <button class="btn btn--outline" type="button" data-az="0" data-el="-45">Below</button>
       </div>
       <button class="btn btn--primary" type="button" id="circle">Circle around me</button>
       <button class="btn btn--text" type="button" id="stop" disabled>Stop</button>
-      <p class="help">Left and right swapped? Your headphones are on backwards. Front and behind are the hardest to tell apart; that is normal.</p>
+      <p class="help">Left and right swapped? Your headphones are on backwards. Front and behind, and above and below, are the hardest to tell apart; that is normal.</p>
     </div>
   </section>
 
@@ -62,6 +63,7 @@
 </main>
 <script src="../src/shared.js"></script>
 <script src="../src/engine.js"></script>
+<script src="../panel/mannequin.js"></script>
 <script src="../panel/viz.js"></script>
 <script src="welcome.js"></script>
 </body>

@@ -40,10 +40,10 @@ Requires Chrome 116 or later on desktop.
 - Click the extension icon to open the **side panel**, with light and dark themes.
 - In the side panel, work from top to bottom. Most people only need step 1.
   1. **Style:** Classic, Chill, Concert or Party.
-  2. **Movement:** Circle, Infinity, Pendulum, Drift, or Stay (the sound stays in one place).
+  2. **Movement:** Circle, Infinity, Pendulum, Drift, or Stay (the sound stays in one place: pick one of 8 directions, and above, at or below ear level).
   3. **Adjust:** speed, distance and room.
 - **Undo** steps back through your changes; **Reset** returns to Classic. Both stay visible at the bottom.
-- **Sound map:** drag L or R further or closer to change distance, or towards or away from each other to change width. With *Stay*, click anywhere to place the sound.
+- **3D sound map:** you are the mannequin, seen from behind. While the sound moves, drag L or R to change distance and width. With *Stay*, drag the ball anywhere around the head, up or down too. Drag empty space to turn the view; double-click to reset it.
 - **More:** match the speed to the beat (*Auto* detects it, *Tap* follows your taps), height, *Vocals* only (the voice circles, the music stays wide), bass, and calm mode (movement slows after 15, 30 or 60 minutes).
 - <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>8</kbd> turns 8D on or off; <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>9</kbd> opens the side panel.
 - A welcome page with a **headphone test** opens after install; reopen it from the side panel.
@@ -74,10 +74,10 @@ Butuh Chrome 116 atau lebih baru, versi desktop.
 - Klik ikon ekstensi untuk membuka **side panel**, dengan tema terang dan gelap.
 - Di side panel, ikuti dari atas ke bawah. Kebanyakan orang cukup sampai langkah 1.
   1. **Style:** Classic, Chill, Concert, atau Party.
-  2. **Movement:** Circle, Infinity, Pendulum, Drift, atau Stay (suara diam di satu tempat).
+  2. **Movement:** Circle, Infinity, Pendulum, Drift, atau Stay (suara diam di satu tempat: pilih 8 arah, lalu di atas, sejajar, atau di bawah telinga).
   3. **Adjust:** kecepatan, jarak, dan ruangan.
 - **Undo** membatalkan perubahan satu per satu; **Reset** kembali ke Classic. Keduanya selalu terlihat di bawah.
-- **Peta suara:** seret L atau R menjauh atau mendekat untuk mengatur jarak, atau saling menjauh dan mendekat untuk mengatur lebar. Pada mode *Stay*, klik di mana saja untuk menaruh suara.
+- **Peta suara 3D:** kamu adalah manekinnya, dilihat dari belakang. Saat suara berputar, seret L atau R untuk mengatur jarak dan lebar. Pada mode *Stay*, seret bola ke mana saja di sekeliling kepala, termasuk ke atas dan ke bawah. Seret area kosong untuk memutar kamera; klik dua kali untuk kembali.
 - **More:** samakan kecepatan dengan ketukan (*Auto* mendeteksi, *Tap* mengikuti ketukanmu), tinggi suara, *Vocals* (hanya vokal yang berputar, musik tetap lebar), bass, dan mode tenang (gerakan melambat setelah 15, 30 atau 60 menit).
 - <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>8</kbd> menyalakan atau mematikan 8D; <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>9</kbd> membuka side panel.
 - Halaman sambutan dengan **tes headphone** terbuka setelah install; bisa dibuka lagi dari side panel.
@@ -101,6 +101,7 @@ Download ZIP lagi, timpa folder lama, lalu klik reload (↻) pada kartu 8D Infin
 | Click-free changes | Speed re-anchors phase, patterns morph over 0.6 s, on/off is a 0.4 s crossfade with an untouched bypass path |
 | Loudness matched | Every preset is within ±0.5 dB of the original; limiter at -1.5 dBFS |
 | Vocals focus (mid/side) | The mid (L+R) circles alone while the side (L-R) stays wide and still |
+| Rear cue | Sounds behind you get slightly duller and quieter, so front and behind are easier to tell apart |
 | Tempo detection | Bass onsets autocorrelated over 10 s; one turn = whole bars, folded into 3–20 s |
 
 ### Project layout
@@ -113,7 +114,7 @@ src/tempo.js           tempo detection
 src/engine.js          Web Audio engine
 src/content.js         connects the engine to the page, player bar button and menu
 src/content.css        player bar button and menu
-panel/                 side panel UI (light and dark), sound map (viz.js)
+panel/                 side panel UI (light and dark), 3D sound map (viz.js, mannequin.js)
 welcome/               welcome page and headphone test
 fonts/                 Plus Jakarta Sans, Inter, Sometype Mono (SIL OFL 1.1, licenses included)
 DESIGN.md              design tokens and rules

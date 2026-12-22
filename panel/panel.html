@@ -37,8 +37,8 @@
     </div>
     <figure class="viz" id="vizWrap">
       <canvas id="viz" tabindex="0" role="group" aria-roledescription="sound map"
-        aria-label="Sound map. You are in the middle, facing up." aria-describedby="vizHelp"></canvas>
-      <figcaption class="viz__caption" aria-hidden="true">Front</figcaption>
+        aria-label="Sound map in 3D. You are in the middle, seen from behind." aria-describedby="vizHelp"></canvas>
+      <button class="btn btn--outline btn--small viz__reset" id="resetView" type="button" hidden>Reset view</button>
     </figure>
     <p class="help viz__help" id="vizHelp"></p>
     <p class="visually-hidden" id="vizLive" aria-live="polite"></p>
@@ -76,9 +76,12 @@
         <div class="field__row"><label class="label" for="speed">Speed</label><output class="value" id="speedOut" for="speed"></output></div>
         <div class="ends"><span aria-hidden="true">Slow</span><input class="range" type="range" id="speed"><span aria-hidden="true">Fast</span></div>
       </div>
-      <div class="field" id="azimuthField" hidden>
-        <div class="field__row"><label class="label" for="azimuth">Direction</label><output class="value" id="azimuthOut" for="azimuth"></output></div>
-        <input class="range" type="range" id="azimuth">
+      <div class="block block--tight" id="placeField" hidden>
+        <span class="label">Place</span>
+        <div class="place">
+          <div class="pad" role="radiogroup" aria-label="Direction" id="direction"></div>
+          <div class="levels" role="radiogroup" aria-label="Height" id="level"></div>
+        </div>
       </div>
       <div class="field">
         <label class="label" for="distance">Distance</label>
@@ -105,7 +108,7 @@
         <div class="chips chips--4" role="radiogroup" aria-labelledby="barsLabel" id="bars"></div>
         <button class="btn btn--outline tap" id="tap" type="button" hidden>Tap the beat</button>
       </div>
-      <div class="field">
+      <div class="field" id="heightField">
         <label class="label" for="height">Height</label>
         <div class="ends"><span aria-hidden="true">Flat</span><input class="range" type="range" id="height"><span aria-hidden="true">High</span></div>
       </div>
@@ -155,6 +158,7 @@
   </div>
 </main>
 <script src="../src/shared.js"></script>
+<script src="mannequin.js"></script>
 <script src="viz.js"></script>
 <script src="undo.js"></script>
 <script src="panel.js"></script>

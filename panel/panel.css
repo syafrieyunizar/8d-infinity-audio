@@ -72,11 +72,9 @@
   --accent: var(--color-electric-violet);
   --accent-text: var(--color-deep-violet);   /* violet text that passes 4.5:1 on white */
   --viz-bg: var(--color-whisper-white);
-  --viz-head: var(--color-canvas-white);
-  --viz-line: var(--color-ink-black);
   --viz-ring: var(--color-ash-gray);
-  --viz-dot: var(--color-ink-black);
-  --viz-dot-text: var(--color-canvas-white);
+  --viz-ball-light: #b9aefc;
+  --viz-ball-dark: var(--color-deep-violet);
 }
 [data-theme="dark"] {
   color-scheme: dark;
@@ -95,11 +93,7 @@
   --accent: var(--color-electric-violet);
   --accent-text: var(--color-electric-violet);
   --viz-bg: var(--color-graphite-black);
-  --viz-head: var(--color-graphite-black);
-  --viz-line: var(--color-cloud-gray);
   --viz-ring: var(--color-subtle-gray);
-  --viz-dot: var(--color-canvas-white);
-  --viz-dot-text: var(--color-ink-black);
 }
 
 /* ---- Base ---------------------------------------------------------------- */
@@ -217,15 +211,8 @@ button { font: inherit; letter-spacing: inherit; color: inherit; }
 .viz canvas.is-dragging { cursor: grabbing !important; }
 .viz canvas:focus-visible { outline-offset: -2px; }
 .viz__help { margin-top: calc(var(--spacing-8) * -1); }
-.viz__caption {
-  position: absolute; top: var(--spacing-8); left: 0; right: 0; text-align: center;
-  font: var(--font-weight-medium) var(--text-caption)/1 var(--font-sometype-mono);
-  letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted);
-}
+.viz__reset { position: absolute; top: var(--spacing-8); right: var(--spacing-8); background: var(--surface); font-size: var(--text-caption); }
 .viz.is-off canvas { opacity: 0.4; }
-
-/* Shorter in the panel, so the first steps show without scrolling. */
-.hero .viz { height: 216px; }
 
 /* ---- Notices ----------------------------------------------------------------- */
 .notice {
@@ -316,6 +303,14 @@ button { font: inherit; letter-spacing: inherit; color: inherit; }
 }
 .move svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .move .dot { fill: currentColor; stroke: none; }
+
+/* Place: directions as seen from above, and heights beside them */
+.place { display: grid; grid-template-columns: 3fr 1fr; gap: var(--spacing-12); }
+.pad { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: var(--spacing-4); }
+.pad .chip:nth-child(5) { grid-column: 3; }
+.pad::after { content: ""; position: absolute; inset: 0; margin: auto; width: 10px; height: 10px; border-radius: 50%; background: var(--text-muted); }
+.levels { display: grid; grid-auto-rows: 1fr; gap: var(--spacing-4); }
+.place .chip { min-height: 38px; padding: var(--spacing-4) 2px; font-size: var(--text-caption); line-height: 1.2; white-space: normal; }
 
 /* ---- Sliders ------------------------------------------------------------- */
 .field { display: flex; flex-direction: column; gap: var(--spacing-4); }

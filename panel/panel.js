@@ -3,7 +3,7 @@
   'use strict';
   const I = self.I8D;
   const { STORAGE_KEY, PRESETS, PATTERNS, LIMITS, DEFAULTS, CHOICES, clampSettings, matchPreset, stripLabel,
-    turnSeconds, patternPoint, pick, describeAzimuth, SoundMap, UndoStack } = I;
+    turnSeconds, patternPoint, pick, SoundMap, UndoStack } = I;
   const $ = (id) => document.getElementById(id);
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -29,7 +29,6 @@
     distance: { text: (v) => `${v.toFixed(1)} m` },
     room: { text: (v) => `${Math.round(v * 100)}%` },
     height: { text: (v) => (v === 0 ? 'Flat' : `${Math.round(v * 100)}%`) },
-    azimuth: { step: 5, text: (v) => describeAzimuth(v).replace(/^./, (c) => c.toUpperCase()) },
     mix: { text: (v) => `${Math.round(v * 100)}%` },
     spread: { text: (v) => `${v}°` },
     crossover: { text: (v) => `${v} Hz` },
@@ -38,7 +37,7 @@
   for (const [key, def] of Object.entries(SLIDERS)) {
     const el = $(key);
     const lim = LIMITS[key];
-    el.min = lim.min; el.max = lim.max; el.step = def.step || lim.step;
+    el.min = lim.min; el.max = lim.max; el.step = lim.step;
     el.addEventListener('input', () => {
       const raw = Number(el.value);
       const v = def.fromInput ? def.fromInput(raw) : raw;
@@ -97,6 +96,16 @@
     (id) => update(Object.assign({ preset: id }, stripLabel(PRESETS[id])), true));
   const renderPatterns = radioGroup($('patterns'), Object.entries(PATTERNS).map(([k, p]) => [k, p.label, moveIcon(k)]), 'chip move',
     (id) => update({ pattern: id }, true));
+  // Fixed places for Stay, laid out as seen from above.
+  const DIRECTIONS = [[-45, 'Front left'], [0, 'Front'], [45, 'Front right'], [-90, 'Left'], [90, 'Right'], [-135, 'Back left'], [180, 'Behind'], [135, 'Back right']];
+  const LEVELS = [[45, 'Above'], [0, 'Ear level'], [-45, 'Below']];
+  const nearest = (list, v, turn = Infinity) => list.reduce((best, [d]) => {
+    const off = (x) => Math.min(Math.abs(x - v), turn - Math.abs(x - v));
+    return off(d) < off(best) ? d : best;
+  }, list[0][0]);
+  const renderDirection = radioGroup($('direction'), DIRECTIONS, 'chip', (azimuth) => update({ azimuth }, true));
+  const renderLevel = radioGroup($('level'), LEVELS, 'chip', (elevation) => update({ elevation }, true));
+
   const renderTempo = radioGroup($('tempoSync'), [['off', 'Off'], ['auto', 'Auto'], ['tap', 'Tap']], 'segmented__item',
     (id) => update({ tempoSync: id }, true));
   const renderBars = radioGroup($('bars'), CHOICES.barsPerTurn.map((n) => [n, n === 1 ? '1 bar' : `${n} bars`]), 'chip',
@@ -117,6 +126,7 @@
 
   $('reset').addEventListener('click', () => update(pick(DEFAULTS, UNDO_KEYS), true));
   $('undo').addEventListener('click', undo);
+  $('resetView').addEventListener('click', () => { map.resetView(); $('viz').focus(); });
   $('hintClose').addEventListener('click', () => { update({ headphoneHintDismissed: true }, true); $('power').focus(); });
   $('welcome').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('welcome/welcome.html') }));
 
@@ -162,7 +172,7 @@
     });
     const css = getComputedStyle(document.documentElement);
     const v = (n) => css.getPropertyValue(n).trim();
-    vizColors = { line: v('--viz-line'), ring: v('--viz-ring'), dot: v('--viz-dot'), dotText: v('--viz-dot-text'), accent: v('--accent') };
+    vizColors = { ring: v('--viz-ring'), label: v('--text-muted'), accent: v('--accent'), ballLight: v('--viz-ball-light'), ballDark: v('--viz-ball-dark'), dark: resolved === 'dark' };
   }
 
   // ---------------------------------------------------------------------------
@@ -171,7 +181,7 @@
   let writeTimer = null;
 
   // Undo covers the sound, not on/off or the theme.
-  const UNDO_KEYS = I.PRESET_KEYS.concat(['style', 'focus', 'azimuth', 'tempoSync', 'barsPerTurn', 'bpm', 'calmAfter']);
+  const UNDO_KEYS = I.PRESET_KEYS.concat(['style', 'focus', 'azimuth', 'elevation', 'tempoSync', 'barsPerTurn', 'bpm', 'calmAfter']);
   const history = new UndoStack();
   addEventListener('pointerdown', () => history.press(performance.now()), true);
   for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => history.release(), true);
@@ -243,7 +253,7 @@
       el.setAttribute('aria-valuetext', text);
     }
 
-    // Adjust shows speed, or a direction when the sound stays in one place.
+    // Adjust shows speed, or a place when the sound stays still.
     const point = s.pattern === 'point';
     const synced = s.tempoSync !== 'off';
     const pair = I.effectiveSpread(s) > 0;
@@ -252,10 +262,12 @@
     setDisabled('speed', synced);
     $('speedOut').textContent = synced ? 'Follows the beat' : '';
     $('barsField').hidden = point || !synced;
-    $('azimuthField').hidden = !point;
-    $('azimuthOut').textContent = SLIDERS.azimuth.text(s.azimuth);
-    $('vizHelp').textContent = point ? 'Click or drag on the map to place the sound.'
-      : pair ? 'Drag L or R to change distance and width.' : 'Drag the dot to change distance.';
+    $('heightField').hidden = point;
+    $('placeField').hidden = !point;
+    renderDirection(nearest(DIRECTIONS, s.azimuth, 360));
+    renderLevel(nearest(LEVELS, s.elevation));
+    const ball = pair ? 'L or R' : 'the ball';
+    $('vizHelp').textContent = `Drag ${ball} to ${point ? 'place the sound' : pair ? 'change distance and width' : 'change distance'}. Drag elsewhere to turn the view.`;
     $('undo').setAttribute('aria-disabled', String(history.empty));
     $('tap').hidden = s.tempoSync !== 'tap';
     renderTempoText();
@@ -376,6 +388,7 @@
     theta: currentTheta,
     colors: () => vizColors,
     onChange: (patch, done) => { if (Object.keys(patch).length) update(patch, done, true); else flush(); },
+    onView: (turned) => { $('resetView').hidden = !turned; },
     announce: (text) => { $('vizLive').textContent = text; },
   });
 

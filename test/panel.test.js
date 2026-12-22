@@ -1,4 +1,4 @@
-// Undo steps and the remembered style. Run: node test/panel.test.js
+// Undo steps, the remembered style and fixed positions. Run: node test/panel.test.js
 const assert = require('assert');
 require('../src/shared.js');
 require('../panel/undo.js');
@@ -29,4 +29,10 @@ assert.strictEqual(chill.style, 'chill');
 assert.strictEqual(clampSettings({ ...chill, pattern: 'point' }).style, 'chill');
 assert.strictEqual(clampSettings({ ...chill, ...stripLabel(PRESETS.party) }).style, 'party');
 assert.strictEqual(clampSettings({ room: 0.5, style: 'nope' }).style, 'classic');
+
+// Stay: "back left, above" is left (-x), behind (+z) and up (+y), at the set distance.
+const { sourcePositions, DEFAULTS } = globalThis.I8D;
+const p = sourcePositions({ ...DEFAULTS, pattern: 'point', stereoOrbit: false, distance: 2, azimuth: -135, elevation: 45 }, 0).left;
+for (const [got, want] of [[p.x, -1], [p.y, Math.SQRT2], [p.z, 1]]) assert(Math.abs(got - want) < 1e-9);
+assert.strictEqual(clampSettings({ elevation: -90 }).elevation, -45);
 console.log('ok');

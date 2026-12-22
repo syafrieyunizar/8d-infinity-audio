@@ -1,7 +1,7 @@
 /* 8D Infinity Audio: welcome page with a headphone test. */
 (function () {
   'use strict';
-  const { STORAGE_KEY, DEFAULTS, clampSettings, Engine, SoundMap, describeAzimuth } = self.I8D;
+  const { STORAGE_KEY, DEFAULTS, clampSettings, Engine, SoundMap, describePlace } = self.I8D;
   const $ = (id) => document.getElementById(id);
 
   // Theme follows the setting chosen in the side panel.
@@ -12,7 +12,7 @@
     document.documentElement.dataset.theme = theme === 'system' ? (dark.matches ? 'dark' : 'light') : theme;
     const css = getComputedStyle(document.documentElement);
     const v = (n) => css.getPropertyValue(n).trim();
-    colors = { line: v('--viz-line'), ring: v('--viz-ring'), dot: v('--viz-dot'), dotText: v('--viz-dot-text'), accent: v('--accent') };
+    colors = { ring: v('--viz-ring'), label: v('--text-muted'), accent: v('--accent'), ballLight: v('--viz-ball-light'), ballDark: v('--viz-ball-dark'), dark: document.documentElement.dataset.theme === 'dark' };
   }
   dark.addEventListener('change', applyTheme);
   chrome.storage.local.get(STORAGE_KEY).then((r) => { theme = clampSettings(r[STORAGE_KEY] || {}).theme; applyTheme(); });
@@ -76,13 +76,13 @@
 
   function mark() {
     for (const b of document.querySelectorAll('[data-az]')) {
-      b.setAttribute('aria-pressed', String(playing && test.pattern === 'point' && test.azimuth === Number(b.dataset.az)));
+      b.setAttribute('aria-pressed', String(playing && test.pattern === 'point' && test.azimuth === Number(b.dataset.az) && test.elevation === Number(b.dataset.el || 0)));
     }
     $('circle').setAttribute('aria-pressed', String(playing && test.pattern === 'circle'));
   }
 
   for (const b of document.querySelectorAll('[data-az]')) {
-    b.addEventListener('click', () => play({ pattern: 'point', azimuth: Number(b.dataset.az) }, b.textContent));
+    b.addEventListener('click', () => play({ pattern: 'point', azimuth: Number(b.dataset.az), elevation: Number(b.dataset.el || 0) }, b.textContent));
   }
   $('circle').addEventListener('click', () => play({ pattern: 'circle' }, 'circling around you'));
   $('stop').addEventListener('click', stop);
@@ -121,11 +121,10 @@
       return theta;
     },
     colors: () => colors,
-    placeAnywhere: true,
+    placeAlways: true,
     onChange: (patch) => {
       if (!Object.keys(patch).length) return;
-      const az = patch.azimuth !== undefined ? patch.azimuth : test.azimuth;
-      play(Object.assign({ pattern: 'point' }, patch), describeAzimuth(az));
+      play(Object.assign({ pattern: 'point' }, patch), describePlace(Object.assign({}, test, patch)));
     },
     announce: () => {},
   });

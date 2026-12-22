@@ -4,8 +4,8 @@
  * Signal flow
  *
  *   input ─┬─ bypass ─────────────────────────────────────────────────────┐
- *          ├─ split L/R ─ focus matrix ─ highpass ─ HRTF panner L ─┐       │
- *          │                           ─ highpass ─ HRTF panner R ─┼─ dry ─┤
+ *          ├─ split L/R ─ focus matrix ─ highpass ─ rear cue ─ HRTF panner L ─┐       │
+ *          │                           ─ highpass ─ rear cue ─ HRTF panner R ─┼─ dry ─┤
  *          │                                                       └─ send ─ reverb ─┤
  *          ├─ side (L-R), static, only with vocals focus ─────────────────┤
  *          └─ lowpass (bass, mono, centred) ───────────────────────────────┤
@@ -15,18 +15,27 @@
  * Focus "vocals": the mid (L+R) circles alone, the side (L-R) stays wide
  * and still, so the centred vocal moves and the band stays put.
  *
+ * Rear cue: headphones make front and behind easy to confuse, so a source
+ * gets a little duller and quieter as it moves behind the head.
+ *
  * Motion runs on the audio thread: oscillators drive the panners' position
  * AudioParams, so it stays smooth in background tabs (no JS timers).
  * Every parameter change is ramped, so nothing clicks.
  */
 (function (root) {
   'use strict';
-  const { PATTERNS, clampSettings, azimuthPoint, effectiveSpread, turnSeconds } = root.I8D;
+  const { PATTERNS, clampSettings, fixedPoint, heightAt, effectiveSpread, turnSeconds } = root.I8D;
 
   const RAMP = 0.08;        // time constant for parameter changes, seconds
   const FADE = 0.4;         // on/off crossfade, seconds
   const MORPH = 0.6;        // pattern morph, seconds
-  const MAKEUP = 0.63;      // matches 8D loudness to the original; see test/engine-test.html
+  const MAKEUP = 0.62;      // matches 8D loudness to the original; see test/engine-test.html
+  const ROLLOFF = 0.6;      // level change with distance along a path
+  // Rear cue, with z from -1 (front) to 1 (behind) on a circle:
+  // level = 1 - REAR_LEVEL * z, treble shelf dB = REAR_SHELF_BASE - REAR_SHELF * z.
+  const REAR_LEVEL = 0.12;
+  const REAR_SHELF_BASE = -1.5;
+  const REAR_SHELF = 2.5;
   const TWO_PI = Math.PI * 2;
 
   class Engine {
@@ -93,13 +102,26 @@
         panningModel: 'HRTF',
         distanceModel: 'inverse',
         refDistance: 1,
-        rolloffFactor: 0.35,
+        rolloffFactor: ROLLOFF,
         positionX: 0, positionY: 0, positionZ: 0,
       });
       this.panL = panner();
       this.panR = panner();
-      toL.connect(this.hp[0]).connect(this.hp[1]).connect(this.panL);
-      toR.connect(this.hp[2]).connect(this.hp[3]).connect(this.panR);
+      const cue = () => {
+        const shelf = new BiquadFilterNode(ctx, { type: 'highshelf', frequency: 3500, gain: REAR_SHELF_BASE });
+        shelf.gain.automationRate = 'k-rate';   // slow signal, no need to recompute the filter per sample
+        const c = { z: g(1), shelf, level: g(1), toLevel: g(0) };
+        c.z.connect(g(-REAR_SHELF)).connect(shelf.gain);
+        c.z.connect(c.toLevel).connect(c.level.gain);
+        shelf.connect(c.level);
+        return c;
+      };
+      this.cueL = cue();
+      this.cueR = cue();
+      toL.connect(this.hp[0]).connect(this.hp[1]).connect(this.cueL.shelf);
+      toR.connect(this.hp[2]).connect(this.hp[3]).connect(this.cueR.shelf);
+      this.cueL.level.connect(this.panL);
+      this.cueR.level.connect(this.panR);
 
       const ear = ctx.listener;
       if (ear.forwardZ) { ear.forwardX.value = 0; ear.forwardY.value = 0; ear.forwardZ.value = -1; }
@@ -152,6 +174,10 @@
       this.busZ.connect(m.rxz).connect(this.panR.positionX);
       this.busZ.connect(m.rzz).connect(this.panR.positionZ);
       this.busX.connect(m.rzx).connect(this.panR.positionZ);
+
+      // Rear cue inputs: each source's front-back position.
+      m.lzz.connect(this.cueL.z); m.lzx.connect(this.cueL.z);
+      m.rzz.connect(this.cueR.z); m.rzx.connect(this.cueR.z);
 
       // Height: rises and falls once every two turns (half the rate), or a
       // fixed offset for the Point pattern.
@@ -217,13 +243,13 @@
       // Pattern
       if (s.pattern !== this.patternId) this.setPattern(s.pattern, immediate);
       else if (s.pattern === 'point' && this.layer) {
-        const pt = azimuthPoint(s.azimuth);
+        const pt = fixedPoint(s);
         set(this.layer.baseX.offset, pt.x);
         set(this.layer.baseZ.offset, pt.z);
       }
 
       // Height
-      const lift = s.height * s.distance * 0.8;
+      const lift = heightAt(s, Math.PI);   // the top of the movement, or the fixed height
       set(this.yMove.gain, s.pattern === 'point' ? 0 : lift);
       set(this.yFixed.offset, s.pattern === 'point' ? lift : 0);
 
@@ -238,6 +264,15 @@
       // Radius
       set(this.busX.gain, s.distance);
       set(this.busZ.gain, s.distance);
+
+      // Rear cue in units of the radius. The level also cancels the steeper
+      // rolloff at the set distance: only moving nearer or further is heard more.
+      const level = (1 + ROLLOFF * (s.distance - 1)) / (1 + 0.35 * (s.distance - 1));
+      for (const c of [this.cueL, this.cueR]) {
+        set(c.z.gain, 1 / s.distance);
+        set(c.level.gain, level);
+        set(c.toLevel.gain, -REAR_LEVEL * level);
+      }
 
       // Stereo pair rotation
       const half = (effectiveSpread(s) * Math.PI) / 360;
@@ -279,7 +314,7 @@
       const theta = this.theta(start);
       const nodes = [];
 
-      const base = p.fixed ? azimuthPoint(this.settings ? this.settings.azimuth : 0) : p.base;
+      const base = p.fixed ? fixedPoint(this.settings) : p.base;
       const baseX = new ConstantSourceNode(ctx, { offset: base.x });
       const baseZ = new ConstantSourceNode(ctx, { offset: base.z });
       const lx = new GainNode(ctx), lz = new GainNode(ctx);

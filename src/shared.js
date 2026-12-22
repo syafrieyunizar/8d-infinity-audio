@@ -51,6 +51,7 @@
       theme: 'system',          // 'system' | 'light' | 'dark'
       focus: 'all',             // 'all' | 'vocals': vocals move, the rest stays wide
       azimuth: 0,               // Point pattern: degrees, 0 = front, 90 = right
+      elevation: 0,             // Point pattern: degrees above (+) or below (-) the ears
       tempoSync: 'off',         // 'off' | 'auto' | 'tap'
       barsPerTurn: 4,
       bpm: 120,                 // tapped tempo
@@ -69,6 +70,7 @@
     spread: { min: 0, max: 120, step: 5 },
     height: { min: 0, max: 1, step: 0.05 },
     azimuth: { min: -180, max: 180, step: 1 },
+    elevation: { min: -45, max: 75, step: 1 },   // Chrome's HRTF data stops at -45
     bpm: { min: 60, max: 200, step: 0.1 },
   };
 
@@ -134,15 +136,17 @@
     },
   };
 
-  /** Point pattern position for an azimuth in degrees. */
-  function azimuthPoint(deg) {
-    const a = (deg * Math.PI) / 180;
-    return { x: Math.sin(a), z: -Math.cos(a) };
+  const rad = (deg) => (deg * Math.PI) / 180;
+
+  /** Point pattern position on the ground plane, for a distance of 1. */
+  function fixedPoint(settings) {
+    const a = rad(settings ? settings.azimuth : 0), flat = Math.cos(rad(settings ? settings.elevation : 0));
+    return { x: Math.sin(a) * flat, z: -Math.cos(a) * flat };
   }
 
   /** Position of the pattern centre at angle theta, before radius and spread. */
   function patternPoint(patternId, theta, settings) {
-    if (patternId === 'point') return azimuthPoint(settings ? settings.azimuth : 0);
+    if (patternId === 'point') return fixedPoint(settings);
     const p = PATTERNS[patternId] || PATTERNS.circle;
     let x = p.base.x;
     let z = p.base.z;
@@ -155,8 +159,8 @@
 
   /** Vertical position in metres. Moving patterns rise and fall once every two turns. */
   function heightAt(settings, theta) {
-    const amp = settings.height * settings.distance * 0.8;
-    return settings.pattern === 'point' ? amp : amp * Math.sin(theta / 2);
+    if (settings.pattern === 'point') return settings.distance * Math.sin(rad(settings.elevation));
+    return settings.height * settings.distance * 0.8 * Math.sin(theta / 2);
   }
 
   /**
@@ -244,7 +248,7 @@
 
   root.I8D = {
     STORAGE_KEY, PRESETS, PRESET_KEYS, DEFAULTS, LIMITS, CHOICES, PATTERNS,
-    azimuthPoint, patternPoint, heightAt, rotate, effectiveSpread, sourcePositions, turnSeconds,
+    fixedPoint, patternPoint, heightAt, rotate, effectiveSpread, sourcePositions, turnSeconds,
     stripLabel, matchPreset, clampSettings, pick,
   };
 })(typeof self !== 'undefined' ? self : globalThis);
