@@ -121,6 +121,7 @@
       return theta;
     },
     colors: () => colors,
+    placeAnywhere: true,
     onChange: (patch) => {
       if (!Object.keys(patch).length) return;
       const az = patch.azimuth !== undefined ? patch.azimuth : test.azimuth;

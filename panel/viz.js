@@ -4,7 +4,8 @@
  * L and R sources around it. Optionally editable:
  *   - drag L or R further or closer: distance
  *   - drag L or R towards or away from the other: stereo width
- *   - click or drag elsewhere: place the sound (Point pattern)
+ *   - click or drag elsewhere: place the sound, only while the pattern is
+ *     Point ("Stay"), so a stray click never stops the movement
  *   - keyboard: up/down distance, left/right width (or direction in Point)
  */
 (function (root) {
@@ -13,7 +14,8 @@
   const TRAIL = 48;
   const LOGO = 30;              // logo size, px
   const CLEAR = LOGO / 2 + 12;  // sources never come closer than this, px
-  const HIT = 16;               // grab radius around a dot, px
+  const HIT = 16;               // grab radius around a still dot, px
+  const HIT_MOVING = 24;        // and around a moving one
 
   const deg = (r) => (r * 180) / Math.PI;
   const wrap = (a) => ((a + 540) % 360) - 180;
@@ -28,6 +30,7 @@
      * @param {(now:number) => number} o.theta   motion angle now
      * @param {() => object} o.colors     theme colours
      * @param {(patch:object, done:boolean) => void} [o.onChange]  editable when given
+     * @param {boolean} [o.placeAnywhere]  clicking places the sound in every pattern
      * @param {(text:string) => void} [o.announce]  screen reader feedback
      */
     constructor(canvas, o) {
@@ -71,6 +74,7 @@
       if (!s || !c) return;
       const dpr = window.devicePixelRatio || 1;
       const w = canvas.clientWidth, h = canvas.clientHeight;
+      if (!w || !h) return;   // not laid out yet, or hidden
       if (canvas.width !== Math.round(w * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, w, h);
@@ -140,11 +144,14 @@
     }
 
     // ---- Editing ------------------------------------------------------------
+    canPlace() { return !!this.o.placeAnywhere || this.o.settings().pattern === 'point'; }
+
     hit(x, y) {
-      let best = null, bestD = HIT;
+      const reach = this.canPlace() ? HIT : HIT_MOVING;
+      let best = null, bestD = reach;
       for (const [key, d] of Object.entries(this.dots)) {
         const dist = Math.hypot(x - d.x, y - d.y);
-        if (dist <= Math.max(HIT, d.r + 6) && dist < bestD + 6) { best = key; bestD = dist; }
+        if (dist <= Math.max(reach, d.r + 6) && dist < bestD + 6) { best = key; bestD = dist; }
       }
       return best;
     }
@@ -182,6 +189,7 @@
         if (!this.geo || e.button !== 0) return;
         const p = at(e);
         const key = this.hit(p.x, p.y);
+        if (!key && !this.canPlace()) return;
         this.drag = { key, id: e.pointerId };
         cv.setPointerCapture(e.pointerId);
         cv.classList.add('is-dragging');
@@ -196,7 +204,7 @@
           this.o.onChange(this.drag.key ? this.dragDot(p.x, p.y) : this.place(p.x, p.y), false);
         } else {
           this.hover = this.hit(p.x, p.y);
-          cv.style.cursor = this.hover ? 'grab' : 'crosshair';
+          cv.style.cursor = this.hover ? 'grab' : this.canPlace() ? 'crosshair' : 'default';
         }
       });
       const end = (e) => {
@@ -238,13 +246,9 @@
     }
   }
 
-  /** "45° right", "front", "behind". */
-  function describe(az) {
-    const a = Math.round(wrap(az));
-    if (a === 0) return 'front';
-    if (Math.abs(a) === 180) return 'behind';
-    return `${Math.abs(a)}° ${a > 0 ? 'right' : 'left'}`;
-  }
+  /** Azimuth in words: "front", "back left"... */
+  const WORDS = ['front', 'front right', 'right', 'back right', 'behind', 'back left', 'left', 'front left'];
+  const describe = (az) => WORDS[Math.round((wrap(az) + 360) / 45) % 8];
 
   root.I8D.SoundMap = SoundMap;
   root.I8D.describeAzimuth = describe;

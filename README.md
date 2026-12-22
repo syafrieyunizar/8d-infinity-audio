@@ -36,12 +36,15 @@ Requires Chrome 116 or later on desktop.
 
 ### Use
 
-- Play a song on [music.youtube.com](https://music.youtube.com) and click the **8D** button in the player bar. Right-click it (or press and hold) for presets and movement.
+- Play a song on [music.youtube.com](https://music.youtube.com) and click the **8D** button in the player bar. Right-click it (or press and hold) for styles and movement.
 - Click the extension icon to open the **side panel**, with light and dark themes.
-- **Sound map:** drag L or R further or closer to change distance, or towards or away from each other to change width. Click anywhere else to place the sound at a fixed spot.
-- **Sync to tempo:** *Auto* detects the beat, *Tap* follows your taps; one turn lasts 1, 2, 4 or 8 bars.
-- **Height:** the sound also rises and falls.
-- **Advanced:** movement (Circle, Infinity, Pendulum, Drift, Point), *Vocals* focus (only the vocal circles, the band stays wide), calm mode (rotation slows after 15, 30 or 60 minutes).
+- In the side panel, work from top to bottom. Most people only need step 1.
+  1. **Style:** Classic, Chill, Concert or Party.
+  2. **Movement:** Circle, Infinity, Pendulum, Drift, or Stay (the sound stays in one place).
+  3. **Adjust:** speed, distance and room.
+- **Undo** steps back through your changes; **Reset** returns to Classic. Both stay visible at the bottom.
+- **Sound map:** drag L or R further or closer to change distance, or towards or away from each other to change width. With *Stay*, click anywhere to place the sound.
+- **More:** match the speed to the beat (*Auto* detects it, *Tap* follows your taps), height, *Vocals* only (the voice circles, the music stays wide), bass, and calm mode (movement slows after 15, 30 or 60 minutes).
 - <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>8</kbd> turns 8D on or off; <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>9</kbd> opens the side panel.
 - A welcome page with a **headphone test** opens after install; reopen it from the side panel.
 - Tabs that were open before installing need a reload.
@@ -67,12 +70,15 @@ Butuh Chrome 116 atau lebih baru, versi desktop.
 
 ### Cara pakai
 
-- Putar lagu di [music.youtube.com](https://music.youtube.com), lalu klik tombol **8D** di player bar. Klik kanan (atau tekan dan tahan) untuk preset dan pola gerak.
+- Putar lagu di [music.youtube.com](https://music.youtube.com), lalu klik tombol **8D** di player bar. Klik kanan (atau tekan dan tahan) untuk gaya suara dan pola gerak.
 - Klik ikon ekstensi untuk membuka **side panel**, dengan tema terang dan gelap.
-- **Peta suara:** seret L atau R menjauh atau mendekat untuk mengatur jarak, atau saling menjauh dan mendekat untuk mengatur lebar. Klik di tempat lain untuk menaruh suara di satu titik.
-- **Sinkron tempo:** *Auto* mendeteksi ketukan, *Tap* mengikuti ketukanmu; satu putaran = 1, 2, 4 atau 8 bar.
-- **Height:** suara juga naik dan turun.
-- **Advanced:** pola gerak (Circle, Infinity, Pendulum, Drift, Point), fokus *Vocals* (hanya vokal yang berputar, musik tetap lebar), mode tenang (putaran melambat setelah 15, 30 atau 60 menit).
+- Di side panel, ikuti dari atas ke bawah. Kebanyakan orang cukup sampai langkah 1.
+  1. **Style:** Classic, Chill, Concert, atau Party.
+  2. **Movement:** Circle, Infinity, Pendulum, Drift, atau Stay (suara diam di satu tempat).
+  3. **Adjust:** kecepatan, jarak, dan ruangan.
+- **Undo** membatalkan perubahan satu per satu; **Reset** kembali ke Classic. Keduanya selalu terlihat di bawah.
+- **Peta suara:** seret L atau R menjauh atau mendekat untuk mengatur jarak, atau saling menjauh dan mendekat untuk mengatur lebar. Pada mode *Stay*, klik di mana saja untuk menaruh suara.
+- **More:** samakan kecepatan dengan ketukan (*Auto* mendeteksi, *Tap* mengikuti ketukanmu), tinggi suara, *Vocals* (hanya vokal yang berputar, musik tetap lebar), bass, dan mode tenang (gerakan melambat setelah 15, 30 atau 60 menit).
 - <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>8</kbd> menyalakan atau mematikan 8D; <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>9</kbd> membuka side panel.
 - Halaman sambutan dengan **tes headphone** terbuka setelah install; bisa dibuka lagi dari side panel.
 - Tab yang sudah terbuka sebelum ekstensi dipasang perlu di-reload.
@@ -113,6 +119,7 @@ fonts/                 Plus Jakarta Sans, Inter, Sometype Mono (SIL OFL 1.1, lic
 DESIGN.md              design tokens and rules
 test/engine-test.html  offline render tests (loudness, rotation, clicks)
 test/tempo.test.js     tempo detection test (node test/tempo.test.js)
+test/panel.test.js     undo and style test (node test/panel.test.js)
 ```
 
 ## License

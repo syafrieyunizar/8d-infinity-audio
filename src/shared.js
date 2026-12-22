@@ -46,6 +46,7 @@
     {
       enabled: true,
       preset: 'classic',
+      style: 'classic',         // last preset picked, kept while its settings are edited
       headphoneHintDismissed: false,
       theme: 'system',          // 'system' | 'light' | 'dark'
       focus: 'all',             // 'all' | 'vocals': vocals move, the rest stays wide
@@ -126,7 +127,7 @@
     },
     point: {
       // Fixed position, placed by dragging in the side panel.
-      label: 'Point',
+      label: 'Stay',
       base: { x: 0, z: -1 },
       parts: [],
       fixed: true,
@@ -226,6 +227,9 @@
       if (!list.includes(out[k])) out[k] = DEFAULTS[k];
     }
     if (!PATTERNS[out.pattern]) out.pattern = DEFAULTS.pattern;
+    const match = matchPreset(out);
+    if (match !== 'custom') out.style = match;
+    else if (!PRESETS[out.style]) out.style = DEFAULTS.style;
     out.enabled = !!out.enabled;
     out.bassMono = !!out.bassMono;
     out.stereoOrbit = !!out.stereoOrbit;

@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const I = self.I8D;
-  const { STORAGE_KEY, PRESETS, PATTERNS, DEFAULTS, clampSettings, stripLabel, matchPreset,
+  const { STORAGE_KEY, PRESETS, PATTERNS, DEFAULTS, clampSettings, stripLabel,
     turnSeconds, Engine, TempoTracker } = I;
   const IS_MUSIC = location.hostname === 'music.youtube.com';
 
@@ -305,7 +305,7 @@
       : waiting ? '8D audio: click to start'
         : on ? 'Turn off 8D audio' : 'Turn on 8D audio';
     button.setAttribute('aria-label', label);
-    button.title = error ? lastError : `${label} (Alt+Shift+8). Right-click for presets.`;
+    button.title = error ? lastError : `${label} (Alt+Shift+8). Right-click for styles.`;
   }
 
   /** Where the button goes; falls back to a floating button. */
@@ -362,7 +362,7 @@
         m.appendChild(it);
       }
     };
-    group('Preset', Object.entries(PRESETS).map(([k, p]) => [k, p.label]), 'preset');
+    group('Style', Object.entries(PRESETS).map(([k, p]) => [k, p.label]), 'preset');
     group('Movement', Object.entries(PATTERNS).map(([k, p]) => [k, p.label]), 'pattern');
 
     m.addEventListener('click', (e) => {
@@ -397,9 +397,8 @@
   function renderMenu() {
     if (!menu) return;
     const s = active.settings;
-    const preset = matchPreset(s);
     for (const it of menu.querySelectorAll('.i8d-menu__item')) {
-      const on = it.dataset.kind === 'preset' ? it.dataset.id === preset : it.dataset.id === s.pattern;
+      const on = it.dataset.kind === 'preset' ? it.dataset.id === s.style : it.dataset.id === s.pattern;
       it.setAttribute('aria-checked', String(on));
     }
   }

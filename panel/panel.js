@@ -3,7 +3,7 @@
   'use strict';
   const I = self.I8D;
   const { STORAGE_KEY, PRESETS, PATTERNS, LIMITS, DEFAULTS, CHOICES, clampSettings, matchPreset, stripLabel,
-    turnSeconds, describeAzimuth, SoundMap } = I;
+    turnSeconds, patternPoint, pick, describeAzimuth, SoundMap, UndoStack } = I;
   const $ = (id) => document.getElementById(id);
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -16,8 +16,8 @@
   let lastFrame = performance.now();
 
   // ---------------------------------------------------------------------------
-  // Sliders. Rotation speed is shown fast-to-the-right, so its slider runs on
-  // the inverted value.
+  // Sliders. Words on screen, exact values in the tooltip and for screen
+  // readers. Speed is fast-to-the-right, so its slider runs on the inverted value.
   const fmt = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
   const round = (v, step) => +(Math.round(v / step) * step).toFixed(3);
   const SLIDERS = {
@@ -29,7 +29,7 @@
     distance: { text: (v) => `${v.toFixed(1)} m` },
     room: { text: (v) => `${Math.round(v * 100)}%` },
     height: { text: (v) => (v === 0 ? 'Flat' : `${Math.round(v * 100)}%`) },
-    azimuth: { step: 5, text: (v) => describeAzimuth(v) },
+    azimuth: { step: 5, text: (v) => describeAzimuth(v).replace(/^./, (c) => c.toUpperCase()) },
     mix: { text: (v) => `${Math.round(v * 100)}%` },
     spread: { text: (v) => `${v}°` },
     crossover: { text: (v) => `${v} Hz` },
@@ -50,13 +50,14 @@
   // ---------------------------------------------------------------------------
   // Radio groups, with arrow-key navigation and a roving tab stop.
   function radioGroup(container, items, cls, onPick) {
-    const buttons = items.map(([id, label]) => {
+    const buttons = items.map(([id, label, icon]) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = cls;
       b.setAttribute('role', 'radio');
       b.dataset.id = String(id);
       b.textContent = label;
+      if (icon) b.insertAdjacentHTML('afterbegin', icon);
       b.addEventListener('click', () => onPick(id));
       container.appendChild(b);
       return b;
@@ -83,9 +84,18 @@
     return render;
   }
 
+  /** Icon for a movement: its real path from above, with the listener as a dot. */
+  function moveIcon(id) {
+    const at = (t) => { const p = patternPoint(id, t); return `${(12 + p.x * 9).toFixed(1)} ${(12 + p.z * 9).toFixed(1)}`; };
+    const pts = [];
+    for (let i = 0; i <= 48; i++) pts.push(at((i / 48) * 2 * Math.PI));
+    const path = PATTERNS[id].fixed ? '<circle class="dot" cx="12" cy="3.5" r="2.5"/>' : `<path d="M${pts.join('L')}"/>`;
+    return `<svg viewBox="0 0 24 24" aria-hidden="true">${path}<circle class="dot" cx="12" cy="12" r="1.5"/></svg>`;
+  }
+
   const renderPresets = radioGroup($('presets'), Object.entries(PRESETS).map(([k, p]) => [k, p.label]), 'segmented__item',
     (id) => update(Object.assign({ preset: id }, stripLabel(PRESETS[id])), true));
-  const renderPatterns = radioGroup($('patterns'), Object.entries(PATTERNS).map(([k, p]) => [k, p.label]), 'chip',
+  const renderPatterns = radioGroup($('patterns'), Object.entries(PATTERNS).map(([k, p]) => [k, p.label, moveIcon(k)]), 'chip move',
     (id) => update({ pattern: id }, true));
   const renderTempo = radioGroup($('tempoSync'), [['off', 'Off'], ['auto', 'Auto'], ['tap', 'Tap']], 'segmented__item',
     (id) => update({ tempoSync: id }, true));
@@ -105,7 +115,8 @@
   bindSwitch('bassMono', 'bassMono');
   bindSwitch('stereoOrbit', 'stereoOrbit');
 
-  $('reset').addEventListener('click', () => update(Object.assign({ preset: 'classic' }, stripLabel(PRESETS.classic)), true));
+  $('reset').addEventListener('click', () => update(pick(DEFAULTS, UNDO_KEYS), true));
+  $('undo').addEventListener('click', undo);
   $('hintClose').addEventListener('click', () => { update({ headphoneHintDismissed: true }, true); $('power').focus(); });
   $('welcome').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('welcome/welcome.html') }));
 
@@ -159,8 +170,29 @@
   let pendingPatch = {};
   let writeTimer = null;
 
-  /** Change settings now on screen, and write them shortly after. */
-  function update(patch, now = false) {
+  // Undo covers the sound, not on/off or the theme.
+  const UNDO_KEYS = I.PRESET_KEYS.concat(['style', 'focus', 'azimuth', 'tempoSync', 'barsPerTurn', 'bpm', 'calmAfter']);
+  const history = new UndoStack();
+  addEventListener('pointerdown', () => history.press(performance.now()), true);
+  for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => history.release(), true);
+
+  function undo() {
+    const step = history.pop();
+    if (!step) return;
+    apply(step, true);
+    $('vizLive').textContent = 'Undone';
+  }
+
+  /** Change settings, as an undo step. `merge`: may continue the step before it. */
+  function update(patch, now = false, merge = !now) {
+    const before = pick(s, UNDO_KEYS);
+    const after = pick(clampSettings(Object.assign({}, s, patch)), UNDO_KEYS);
+    history.record(before, after, Object.keys(patch).join(), merge, performance.now());
+    apply(patch, now);
+  }
+
+  /** Show settings now, and write them shortly after. */
+  function apply(patch, now) {
     s = clampSettings(Object.assign({}, s, patch));
     s.preset = matchPreset(s);
     Object.assign(pendingPatch, patch);
@@ -191,7 +223,7 @@
     setSwitch('power', s.enabled);
     setSwitch('bassMono', s.bassMono);
     setSwitch('stereoOrbit', s.stereoOrbit);
-    renderPresets(s.preset);
+    renderPresets(s.style);
     renderPatterns(s.pattern);
     renderTempo(s.tempoSync);
     renderBars(s.barsPerTurn);
@@ -207,16 +239,24 @@
       const pct = ((Number(el.value) - lim.min) / (lim.max - lim.min)) * 100;
       el.style.setProperty('--fill', pct + '%');
       const text = def.text(s[key]);
-      $(key + 'Out').textContent = text;
+      el.title = text;
       el.setAttribute('aria-valuetext', text);
     }
 
-    // Movement section: speed, tempo bars, or a fixed direction.
+    // Adjust shows speed, or a direction when the sound stays in one place.
     const point = s.pattern === 'point';
+    const synced = s.tempoSync !== 'off';
+    const pair = I.effectiveSpread(s) > 0;
     $('tempoBlock').hidden = point;
-    $('speedField').hidden = point || s.tempoSync !== 'off';
-    $('barsField').hidden = point || s.tempoSync === 'off';
+    $('speedField').hidden = point;
+    setDisabled('speed', synced);
+    $('speedOut').textContent = synced ? 'Follows the beat' : '';
+    $('barsField').hidden = point || !synced;
     $('azimuthField').hidden = !point;
+    $('azimuthOut').textContent = SLIDERS.azimuth.text(s.azimuth);
+    $('vizHelp').textContent = point ? 'Click or drag on the map to place the sound.'
+      : pair ? 'Drag L or R to change distance and width.' : 'Drag the dot to change distance.';
+    $('undo').setAttribute('aria-disabled', String(history.empty));
     $('tap').hidden = s.tempoSync !== 'tap';
     renderTempoText();
 
@@ -230,10 +270,10 @@
   function renderTempoText() {
     let text = '';
     if (s.tempoSync === 'tap') {
-      text = `${fmt(s.bpm)} BPM · ${fmt(round(turnSeconds(s, null), 0.1))} s`;
+      text = `${Math.round(s.bpm)} BPM`;
     } else if (s.tempoSync === 'auto') {
       const t = status && status.tempo;
-      if (t && t.bpm) text = `${Math.round(t.bpm)} BPM · ${fmt(round(turnSeconds(s, t.bpm), 0.1))} s`;
+      if (t && t.bpm) text = `${Math.round(t.bpm)} BPM`;
       else text = status && status.state === 'running' ? 'Listening for the beat…' : 'Starts when a song plays';
     }
     $('tempoOut').textContent = text;
@@ -335,7 +375,7 @@
     settings: () => s,
     theta: currentTheta,
     colors: () => vizColors,
-    onChange: (patch, done) => { if (Object.keys(patch).length) update(patch, done); else flush(); },
+    onChange: (patch, done) => { if (Object.keys(patch).length) update(patch, done, true); else flush(); },
     announce: (text) => { $('vizLive').textContent = text; },
   });
 
@@ -369,8 +409,9 @@
     if (area !== 'local' || Object.keys(pendingPatch).length) return;
     if (!changes[STORAGE_KEY]) return;
     global = clampSettings(changes[STORAGE_KEY].newValue || {});
-    const before = JSON.stringify(s);
+    const before = s;
     resolve();
-    if (JSON.stringify(s) !== before) render();
+    history.record(pick(before, UNDO_KEYS), pick(s, UNDO_KEYS), '', false, performance.now());
+    if (JSON.stringify(s) !== JSON.stringify(before)) render();
   });
 })();
